@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Eye, Menu, PanelLeftOpen, Plus } from 'lucide-react';
 import type {
   ChatAttachment,
+  ChatMessage,
   ChatSession,
   FeedbackRating,
 } from './shared/binarySearchData';
@@ -16,6 +17,10 @@ import {
   revealChatSolution,
   sendChatPrompt,
 } from './services/api';
+import {
+  speakAssistantMessage,
+  stopAllVoicePlayback,
+} from './utils/voicePlayback';
 import { ChatConversation } from './components/ChatConversation';
 import { ChatSidebar } from './components/ChatSidebar';
 import { MentoraMark } from './components/MentoraMark';
@@ -29,6 +34,8 @@ export default function App() {
 
   const [isSending, setIsSending] = useState(false);
   const [typingMessageId, setTypingMessageId] = useState<string | null>(null);
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const [vocalizeResponse, setVocalizeResponse] = useState<boolean>(false);
   const [showViewSolutionConfirm, setShowViewSolutionConfirm] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
@@ -60,7 +67,30 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    return () => {
+      stopAllVoicePlayback();
+    };
+  }, []);
+
+  const handleToggleSpeakMessage = useCallback(
+    async (msg: ChatMessage) => {
+      if (speakingMessageId === msg.id) {
+        stopAllVoicePlayback();
+        setSpeakingMessageId(null);
+        return;
+      }
+      setSpeakingMessageId(msg.id);
+      await speakAssistantMessage(msg.content, () => {
+        setSpeakingMessageId((curr) => (curr === msg.id ? null : curr));
+      });
+    },
+    [speakingMessageId]
+  );
+
   const handleNewOpenChat = () => {
+    stopAllVoicePlayback();
+    setSpeakingMessageId(null);
     setErrorMessage(null);
     setSessionExpired(false);
     setShowViewSolutionConfirm(false);
@@ -157,6 +187,14 @@ export default function App() {
       const latestMsg = updated.messages[updated.messages.length - 1];
       if (latestMsg && latestMsg.role === 'assistant') {
         setTypingMessageId(latestMsg.id);
+        if (vocalizeResponse) {
+          setSpeakingMessageId(latestMsg.id);
+          void speakAssistantMessage(latestMsg.content, () => {
+            setSpeakingMessageId((curr) =>
+              curr === latestMsg.id ? null : curr
+            );
+          });
+        }
       }
       upsertChat(updated);
     } catch (err) {
@@ -356,14 +394,15 @@ export default function App() {
           chat={activeChat}
           isSending={isSending}
           typingMessageId={typingMessageId}
+          speakingMessageId={speakingMessageId}
           onTypingComplete={handleTypingComplete}
           onSelectSuggestion={(promptText) => handleSendMessage(promptText)}
           onStartChallenge={handleStartSocraticChallenge}
           onRegenerate={handleRegenerate}
           onFeedback={handleFeedback}
+          onToggleSpeakMessage={handleToggleSpeakMessage}
           onRevealSolution={handleRevealSolution}
           showViewSolutionConfirm={showViewSolutionConfirm}
-          onRequestViewSolutionConfirm={() => setShowViewSolutionConfirm(true)}
           onCancelViewSolutionConfirm={() => setShowViewSolutionConfirm(false)}
           errorMessage={errorMessage}
           sessionExpired={sessionExpired}
@@ -373,6 +412,16 @@ export default function App() {
         <MessageComposer
           onSend={handleSendMessage}
           isSending={isSending}
+          vocalizeResponse={vocalizeResponse}
+          onToggleVocalize={() => {
+            setVocalizeResponse((prev) => {
+              if (prev) {
+                stopAllVoicePlayback();
+                setSpeakingMessageId(null);
+              }
+              return !prev;
+            });
+          }}
           placeholder={
             isSocraticActive
               ? 'Explain your Binary Search step by step (or click View Solution)...'

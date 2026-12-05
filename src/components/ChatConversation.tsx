@@ -9,10 +9,11 @@ import {
   Sparkles,
   ThumbsDown,
   ThumbsUp,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   OFFICIAL_PRACTICE_PROBLEM,
-  type ChatAttachment,
   type ChatMessage,
   type ChatSession,
   type FeedbackRating,
@@ -28,14 +29,15 @@ interface ChatConversationProps {
   chat: ChatSession | null;
   isSending: boolean;
   typingMessageId: string | null;
+  speakingMessageId: string | null;
   onTypingComplete: () => void;
   onSelectSuggestion: (promptText: string) => Promise<void>;
   onStartChallenge: () => Promise<void>;
   onRegenerate: () => Promise<void>;
   onFeedback: (messageId: string, rating: FeedbackRating) => Promise<void>;
+  onToggleSpeakMessage: (msg: ChatMessage) => Promise<void>;
   onRevealSolution: () => Promise<void>;
   showViewSolutionConfirm: boolean;
-  onRequestViewSolutionConfirm: () => void;
   onCancelViewSolutionConfirm: () => void;
   errorMessage: string | null;
   sessionExpired: boolean;
@@ -103,14 +105,15 @@ export function ChatConversation({
   chat,
   isSending,
   typingMessageId,
+  speakingMessageId,
   onTypingComplete,
   onSelectSuggestion,
   onStartChallenge,
   onRegenerate,
   onFeedback,
+  onToggleSpeakMessage,
   onRevealSolution,
   showViewSolutionConfirm,
-  onRequestViewSolutionConfirm,
   onCancelViewSolutionConfirm,
   errorMessage,
   sessionExpired,
@@ -345,6 +348,38 @@ export function ChatConversation({
                       <>
                         <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void onToggleSpeakMessage(msg)}
+                    aria-label={
+                      speakingMessageId === msg.id
+                        ? 'Stop reading aloud'
+                        : 'Listen to response'
+                    }
+                    title={
+                      speakingMessageId === msg.id
+                        ? 'Stop reading aloud'
+                        : 'Listen to response'
+                    }
+                    className={`inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs transition-colors ${
+                      speakingMessageId === msg.id
+                        ? 'text-[#10A37F] bg-[#ECFDF5]'
+                        : 'hover:text-[#202123] hover:bg-[#F7F7F8]'
+                    }`}
+                  >
+                    {speakingMessageId === msg.id ? (
+                      <>
+                        <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Stop</span>
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Listen</span>
                       </>
                     )}
                   </button>

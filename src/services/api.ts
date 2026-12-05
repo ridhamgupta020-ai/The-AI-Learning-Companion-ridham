@@ -280,3 +280,38 @@ export async function revealChatSolution(
   });
   return parseJsonResponse<ChatMutationResponse>(res, endpoint);
 }
+
+export interface TranscribeResponse {
+  transcript: string;
+}
+
+export interface TtsResponse {
+  audioBase64: string;
+  mimeType: string;
+  spokenText: string;
+}
+
+export async function transcribeVoiceAudio(
+  audioBase64: string,
+  mimeType: string
+): Promise<TranscribeResponse> {
+  const endpoint = '/api/transcribe';
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ audioBase64, mimeType }),
+  });
+  return parseJsonResponse<TranscribeResponse>(res, endpoint);
+}
+
+export async function synthesizeVoiceSpeech(
+  text: string
+): Promise<TtsResponse> {
+  const endpoint = '/api/tts';
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  });
+  return parseJsonResponse<TtsResponse>(res, endpoint);
+}

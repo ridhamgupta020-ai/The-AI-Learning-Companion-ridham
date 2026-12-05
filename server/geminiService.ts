@@ -28,8 +28,11 @@ export interface GeminiEvaluationResult {
 }
 
 const GEMINI_MODEL = 'gemini-4-hydrogen';
+const TRANSCRIBE_MODEL = 'gemini-3.5-transcribe';
+const TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 
 let cachedClient: GoogleGenAI | null = null;
+let cachedTtsClient: GoogleGenAI | null = null;
 
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -47,6 +50,25 @@ function getGeminiClient(): GoogleGenAI {
     });
   }
   return cachedClient;
+}
+
+function getTtsClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY_MISSING');
+  }
+  if (!cachedTtsClient) {
+    cachedTtsClient = new GoogleGenAI({
+      apiKey,
+      apiVersion: 'v1beta',
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    });
+  }
+  return cachedTtsClient;
 }
 
 function buildSystemInstruction(input: GeminiEvaluationInput): string {
@@ -399,6 +421,137 @@ export async function askOpenTutorWithGemini(
     showVisualizer: Boolean(parsed.showVisualizer),
     showVideo: Boolean(parsed.showVideo),
     showWrittenSolution: Boolean(parsed.showWrittenSolution),
-    suggestedTitle: String(parsed.suggestedTitle ?? 'Binary Search Chat').trim().slice(0, 60),
+    suggestedTitle: String(parsed.suggestedTitle ?? 'Binary Search Chat')
+      .trim()
+      .slice(0, 60),
+  };
+}
+
+export async function transcribeAudioWithGemini(
+  base64Audio: string,
+  mimeType: string
+): Promise<string> {
+  const v1BetaAi = getTtsClient();
+  const v1Ai = getGeminiClient();
+  const timeoutMs = 15000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const promptParts = [
+    {
+      inlineData: {
+        mimeType,
+        data: base64Audio,
+      },
+    },
+    {
+      text: 'Transcribe this developer voice command accurately. Preserve programming terms such as binary search, array, low, high, mid, index, floor, O(log n), O(1), Python, Java, C++, and JavaScript. Return only the clean transcribed text without extra commentary. If no speech is audible, return an empty string.',
+    },
+  ];
+
+  const runCall = async () => {
+    try {
+      return await v1BetaAi.models.generateContent({
+        model: TRANSCRIBE_MODEL,
+        contents: { parts: promptParts },
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('404') || msg.includes('NOT_FOUND')) {
+        return await v1Ai.models.generateContent({
+          model: GEMINI_MODEL,
+          contents: { parts: promptParts },
+          config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          },
+        });
+      }
+      throw err;
+    }
+  };
+
+  const response = await Promise.race([
+    runCall(),
+    new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('GEMINI_TIMEOUT')), timeoutMs);
+    }),
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+
+  return (response.text ?? '').trim();
+}
+
+function prepareSpokenSummary(markdownText: string): string {
+  const stripped = markdownText
+    .replace(/```[\s\S]*?```/g, ' Code snippet included in the chat. ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/^#{1,4}\s+/gm, '')
+    .replace(/^\s*[-*]\s+/gm, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (stripped.length <= 650) return stripped;
+  const slice = stripped.slice(0, 650);
+  const lastPeriod = slice.lastIndexOf('.');
+  return lastPeriod > 200 ? slice.slice(0, lastPeriod + 1) : `${slice}...`;
+}
+
+export async function synthesizeSpeechWithGemini(
+  text: string
+): Promise<{ audioBase64: string; mimeType: string; spokenText: string }> {
+  const ttsAi = getTtsClient();
+  const spokenText = prepareSpokenSummary(text);
+  if (!spokenText) {
+    throw new Error('EMPTY_SPEECH_TEXT');
+  }
+
+  const timeoutMs = 15000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const response = await Promise.race([
+    ttsAi.models.generateContent({
+      model: TTS_MODEL,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: spokenText,
+              speechMetadata: {
+                style: 'Clear, calm, articulate computer science tutor',
+              },
+            },
+          ],
+        },
+      ],
+      config: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: 'Kore' },
+          },
+        },
+      },
+    }),
+    new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('GEMINI_TIMEOUT')), timeoutMs);
+    }),
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+
+  const base64Audio =
+    response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+  if (!base64Audio) {
+    throw new Error('TTS_AUDIO_EMPTY');
+  }
+
+  return {
+    audioBase64: base64Audio,
+    mimeType: 'audio/wav',
+    spokenText,
   };
 }

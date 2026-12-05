@@ -25,6 +25,10 @@ import {
   triggerChatSolution,
   updateChat,
 } from './server/chatStore.ts';
+import {
+  synthesizeSpeechWithGemini,
+  transcribeAudioWithGemini,
+} from './server/geminiService.ts';
 
 dotenv.config();
 
@@ -191,7 +195,15 @@ async function startServer(): Promise<void> {
     })(req, res, next);
   });
 
-  app.use(express.json({ limit: '64kb' }));
+  const standardJsonParser = express.json({ limit: '64kb' });
+  const audioJsonParser = express.json({ limit: '4mb' });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/api/transcribe') {
+      audioJsonParser(req, res, next);
+    } else {
+      standardJsonParser(req, res, next);
+    }
+  });
 
   const apiLimiter = rateLimit({
     windowMs: 60 * 1000,
@@ -493,6 +505,105 @@ async function startServer(): Promise<void> {
         res.json({ chat: result.chat });
       } catch (err) {
         next(err);
+      }
+    }
+  );
+
+  // Voice-to-Code endpoints: Gemini Audio Transcription & Text-to-Speech
+  const ALLOWED_AUDIO_MIMES = new Set([
+    'audio/webm',
+    'audio/mp4',
+    'audio/mpeg',
+    'audio/mp3',
+    'audio/wav',
+    'audio/ogg',
+  ]);
+
+  apiRouter.post(
+    '/transcribe',
+    messageLimiter,
+    async (req: Request, res: Response) => {
+      try {
+        const body = req.body as Record<string, unknown> | undefined;
+        const audioBase64 =
+          typeof body?.audioBase64 === 'string' ? body.audioBase64.trim() : '';
+        const rawMime =
+          typeof body?.mimeType === 'string' ? body.mimeType : 'audio/webm';
+        const baseMime = rawMime.split(';')[0].trim().toLowerCase();
+
+        if (!audioBase64 || audioBase64.length < 32) {
+          res.status(400).json({ error: 'Audio recording is empty.' });
+          return;
+        }
+        if (audioBase64.length > 3_800_000) {
+          res.status(413).json({
+            error: 'Audio recording is too long. Please keep clips under 45 seconds.',
+          });
+          return;
+        }
+        if (!ALLOWED_AUDIO_MIMES.has(baseMime)) {
+          res.status(400).json({ error: 'Unsupported audio format.' });
+          return;
+        }
+
+        const transcript = await transcribeAudioWithGemini(
+          audioBase64,
+          baseMime
+        );
+        res.json({ transcript });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.error('[transcribe error]', message);
+        if (message.includes('GEMINI_API_KEY_MISSING')) {
+          res.status(500).json({
+            error:
+              'Server audio transcription is unavailable because GEMINI_API_KEY is not configured.',
+          });
+          return;
+        }
+        if (message.includes('GEMINI_TIMEOUT')) {
+          res.status(408).json({
+            error: 'Audio transcription timed out. Please try a shorter clip.',
+          });
+          return;
+        }
+        res.status(422).json({
+          error: 'Unable to transcribe audio right now. Please try again.',
+        });
+      }
+    }
+  );
+
+  apiRouter.post(
+    '/tts',
+    messageLimiter,
+    async (req: Request, res: Response) => {
+      try {
+        const body = req.body as Record<string, unknown> | undefined;
+        const text = typeof body?.text === 'string' ? body.text.trim() : '';
+        if (!text) {
+          res.status(400).json({ error: 'Text is required for speech output.' });
+          return;
+        }
+        if (text.length > 4000) {
+          res.status(400).json({ error: 'Speech text exceeds 4,000 characters.' });
+          return;
+        }
+
+        const audioResult = await synthesizeSpeechWithGemini(text);
+        res.json(audioResult);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.error('[tts error]', message);
+        if (message.includes('GEMINI_API_KEY_MISSING')) {
+          res.status(500).json({
+            error: 'Server TTS requires GEMINI_API_KEY.',
+          });
+          return;
+        }
+        res.status(422).json({
+          error: 'Gemini voice synthesis unavailable; falling back to browser voice.',
+        });
       }
     }
   );
