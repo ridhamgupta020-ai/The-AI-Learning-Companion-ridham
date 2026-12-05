@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
   OFFICIAL_CONCEPT_CARD,
   OFFICIAL_PRACTICE_PROBLEM,
@@ -203,14 +203,29 @@ async function callGeminiOnce(
 ${input.learnerMessage}
 </learner_message>`;
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODEL,
-    contents: userPrompt,
-    config: {
-      systemInstruction: buildSystemInstruction(input),
-      responseMimeType: 'application/json',
-      responseSchema: RESPONSE_SCHEMA,
-    },
+  const timeoutMs = 12000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const response = await Promise.race([
+    ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: userPrompt,
+      config: {
+        systemInstruction: buildSystemInstruction(input),
+        responseMimeType: 'application/json',
+        responseSchema: RESPONSE_SCHEMA,
+        thinkingConfig: {
+          thinkingLevel: ThinkingLevel.LOW,
+        },
+      },
+    }),
+    new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('GEMINI_TIMEOUT'));
+      }, timeoutMs);
+    }),
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
   });
 
   const rawText = response.text?.trim();
@@ -243,16 +258,16 @@ export async function evaluateWithGemini(
     } catch (err) {
       lastError = err;
       const message = err instanceof Error ? err.message : String(err);
-      // Do not retry missing API key or invalid key errors
       if (
         message.includes('GEMINI_API_KEY_MISSING') ||
         message.includes('API_KEY_INVALID') ||
-        message.includes('PERMISSION_DENIED')
+        message.includes('PERMISSION_DENIED') ||
+        message.includes('GEMINI_TIMEOUT')
       ) {
         throw err;
       }
       if (attempt < maxAttempts) {
-        await new Promise((resolve) => setTimeout(resolve, 450 * attempt));
+        await new Promise((resolve) => setTimeout(resolve, 350));
       }
     }
   }

@@ -29,7 +29,14 @@ async function parseJsonResponse<T>(res: Response): Promise<T> {
   try {
     data = text ? JSON.parse(text) : {};
   } catch {
-    throw new Error('Unexpected response received from the server.');
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      throw new Error(
+        `The server timed out (${res.status}). Please submit your response again.`
+      );
+    }
+    throw new Error(
+      `Received a non-JSON response from the server (HTTP ${res.status}). Please refresh and try again.`
+    );
   }
 
   if (!res.ok) {

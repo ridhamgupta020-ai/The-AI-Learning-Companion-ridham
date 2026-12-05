@@ -60,7 +60,16 @@ async function startServer(): Promise<void> {
   );
 
   const allowedOrigins = buildAllowedOrigins();
-  app.use(
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const requestHost = (
+      (req.headers['x-forwarded-host'] as string | undefined) ||
+      req.headers.host ||
+      ''
+    )
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+
     cors({
       origin(origin, callback) {
         if (!origin) {
@@ -71,9 +80,17 @@ async function startServer(): Promise<void> {
           callback(null, true);
           return;
         }
-        // Allow same-origin deployments on Vercel / Render / Cloud Run when configured
+        try {
+          const parsedOrigin = new URL(origin);
+          if (requestHost && parsedOrigin.host.toLowerCase() === requestHost) {
+            callback(null, true);
+            return;
+          }
+        } catch {
+          // Ignore malformed origin
+        }
         if (
-          /^https:\/\/[a-z0-9-]+\.(vercel\.app|onrender\.com|run\.app)$/i.test(
+          /^https:\/\/([a-z0-9-]+\.)+(vercel\.app|onrender\.com|run\.app)$/i.test(
             origin
           )
         ) {
@@ -84,8 +101,8 @@ async function startServer(): Promise<void> {
       },
       methods: ['GET', 'POST', 'OPTIONS'],
       allowedHeaders: ['Content-Type'],
-    })
-  );
+    })(req, res, next);
+  });
 
   app.use(express.json({ limit: '16kb' }));
 
@@ -150,35 +167,39 @@ async function startServer(): Promise<void> {
   app.post(
     '/api/run/:id/message',
     messageLimiter,
-    async (req: Request, res: Response) => {
-      const runId = String(req.params.id ?? '');
-      if (!UUID_REGEX.test(runId)) {
-        res.status(400).json({ error: 'Invalid run identifier.' });
-        return;
-      }
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const runId = String(req.params.id ?? '');
+        if (!UUID_REGEX.test(runId)) {
+          res.status(400).json({ error: 'Invalid run identifier.' });
+          return;
+        }
 
-      const body = req.body as Record<string, unknown> | undefined;
-      if (!body || typeof body.message !== 'string') {
-        res.status(400).json({
-          error: 'Request body must include a string "message" field.',
-        });
-        return;
-      }
+        const body = req.body as Record<string, unknown> | undefined;
+        if (!body || typeof body.message !== 'string') {
+          res.status(400).json({
+            error: 'Request body must include a string "message" field.',
+          });
+          return;
+        }
 
-      if (body.message.length > 2000) {
-        res.status(400).json({
-          error: 'Response exceeds the 2,000-character limit. Please keep your explanation concise.',
-        });
-        return;
-      }
+        if (body.message.length > 2000) {
+          res.status(400).json({
+            error: 'Response exceeds the 2,000-character limit. Please keep your explanation concise.',
+          });
+          return;
+        }
 
-      const result = await submitLearnerMessage(runId, body.message);
-      if (result.error || !result.data) {
-        res.status(result.status).json({ error: result.error ?? 'Unable to process message.' });
-        return;
-      }
+        const result = await submitLearnerMessage(runId, body.message);
+        if (result.error || !result.data) {
+          res.status(result.status).json({ error: result.error ?? 'Unable to process message.' });
+          return;
+        }
 
-      res.json({ run: result.data });
+        res.json({ run: result.data });
+      } catch (err) {
+        next(err);
+      }
     }
   );
 
