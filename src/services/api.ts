@@ -1,5 +1,9 @@
 import type {
+  ChatAttachment,
+  ChatMode,
+  ChatSession,
   ConceptCardData,
+  FeedbackRating,
   PracticeProblemData,
   PublicRunState,
 } from '../shared/binarySearchData';
@@ -21,6 +25,14 @@ export interface HealthResponse {
   service: string;
   timestamp: string;
   aiConfigured: boolean;
+}
+
+export interface ChatsListResponse {
+  chats: ChatSession[];
+}
+
+export interface ChatMutationResponse {
+  chat: ChatSession;
 }
 
 export class ApiError extends Error {
@@ -82,8 +94,7 @@ async function parseJsonResponse<T>(
     const message =
       errObj?.error || `Request failed with status ${res.status}.`;
     const isSessionExpired =
-      res.status === 404 &&
-      /not found/i.test(message);
+      res.status === 404 && /not found|expired/i.test(message);
 
     throw new ApiError(message, {
       status: res.status,
@@ -124,7 +135,6 @@ export async function sendLearnerMessage(
     return await parseJsonResponse<RunMutationResponse>(res, primaryPath);
   } catch (err) {
     if (err instanceof ApiError && err.isNonJson && err.status === 404) {
-      // Defensive fallback via flat /api/message route if proxy mishandled nested path
       const fallbackPath = '/api/message';
       const fallbackRes = await fetch(`${API_BASE}${fallbackPath}`, {
         method: 'POST',
@@ -177,4 +187,96 @@ export async function requestSolution(
     }
     throw err;
   }
+}
+
+// ChatGPT-style Conversation History & Tutor Endpoints
+
+export async function fetchChats(): Promise<ChatsListResponse> {
+  const endpoint = '/api/chats';
+  const res = await fetch(`${API_BASE}${endpoint}`);
+  return parseJsonResponse<ChatsListResponse>(res, endpoint);
+}
+
+export async function createNewChat(
+  mode: ChatMode = 'open_tutor',
+  title?: string
+): Promise<ChatMutationResponse> {
+  const endpoint = '/api/chats';
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode, title }),
+  });
+  return parseJsonResponse<ChatMutationResponse>(res, endpoint);
+}
+
+export async function fetchChatById(
+  chatId: string
+): Promise<ChatMutationResponse> {
+  const endpoint = `/api/chats/${encodeURIComponent(chatId)}`;
+  const res = await fetch(`${API_BASE}${endpoint}`);
+  return parseJsonResponse<ChatMutationResponse>(res, endpoint);
+}
+
+export async function renameOrRateChat(
+  chatId: string,
+  payload: {
+    title?: string;
+    messageId?: string;
+    feedback?: FeedbackRating;
+  }
+): Promise<ChatMutationResponse> {
+  const endpoint = `/api/chats/${encodeURIComponent(chatId)}`;
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonResponse<ChatMutationResponse>(res, endpoint);
+}
+
+export async function removeChat(
+  chatId: string
+): Promise<{ deleted: boolean }> {
+  const endpoint = `/api/chats/${encodeURIComponent(chatId)}`;
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    method: 'DELETE',
+  });
+  return parseJsonResponse<{ deleted: boolean }>(res, endpoint);
+}
+
+export async function sendChatPrompt(
+  chatId: string,
+  message: string,
+  attachment?: ChatAttachment | null
+): Promise<ChatMutationResponse> {
+  const endpoint = `/api/chats/${encodeURIComponent(chatId)}/message`;
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, attachment: attachment ?? undefined }),
+  });
+  return parseJsonResponse<ChatMutationResponse>(res, endpoint);
+}
+
+export async function regenerateChatPrompt(
+  chatId: string
+): Promise<ChatMutationResponse> {
+  const endpoint = `/api/chats/${encodeURIComponent(chatId)}/regenerate`;
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  return parseJsonResponse<ChatMutationResponse>(res, endpoint);
+}
+
+export async function revealChatSolution(
+  chatId: string
+): Promise<ChatMutationResponse> {
+  const endpoint = `/api/chats/${encodeURIComponent(chatId)}/solution`;
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  return parseJsonResponse<ChatMutationResponse>(res, endpoint);
 }

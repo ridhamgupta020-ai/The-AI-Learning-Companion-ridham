@@ -8,8 +8,8 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #100D1C;
-    color: #F8F7FC;
+    background-color: #ffffff;
+    color: #202123;
     scroll-behavior: smooth;
   }
 

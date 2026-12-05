@@ -40,7 +40,6 @@ function resolveTrustedVideoSource(rawInput?: string | null): ResolvedVideoSourc
       return { kind: 'direct', videoUrl: parsed.toString() };
     }
 
-    // Trusted YouTube formats -> privacy-enhanced embed
     if (
       host === 'www.youtube.com' ||
       host === 'youtube.com' ||
@@ -70,7 +69,6 @@ function resolveTrustedVideoSource(rawInput?: string | null): ResolvedVideoSourc
       }
     }
 
-    // Trusted Vimeo formats
     if (host === 'vimeo.com' || host === 'player.vimeo.com') {
       const segments = parsed.pathname.split('/').filter(Boolean);
       const vimeoId = segments[segments.length - 1];
@@ -127,7 +125,6 @@ export function VideoExplanationSection({
     [configuredEnvUrl, externalVideoUrl]
   );
 
-  // Priority 1: Validated external video when configured; Priority 2: Built-in animated walkthrough
   const [preferAnimated, setPreferAnimated] = useState<boolean>(
     !trustedExternal
   );
@@ -146,7 +143,8 @@ export function VideoExplanationSection({
   const speechSupported =
     typeof window !== 'undefined' && 'speechSynthesis' in window;
 
-  const usingExternal = Boolean(trustedExternal) && !preferAnimated && !externalError;
+  const usingExternal =
+    Boolean(trustedExternal) && !preferAnimated && !externalError;
 
   const activeChapter = useMemo(() => {
     const found = BINARY_SEARCH_VIDEO_CHAPTERS.find(
@@ -158,7 +156,6 @@ export function VideoExplanationSection({
     );
   }, [currentTime]);
 
-  // Playback timer for animated walkthrough
   useEffect(() => {
     if (!isPlaying || usingExternal) return;
     const interval = window.setInterval(() => {
@@ -174,7 +171,6 @@ export function VideoExplanationSection({
     return () => window.clearInterval(interval);
   }, [isPlaying, usingExternal]);
 
-  // Optional browser speech narration synchronized to chapter transitions
   useEffect(() => {
     if (!speechSupported) return;
     if (!isPlaying || !narrationEnabled || usingExternal) {
@@ -201,7 +197,6 @@ export function VideoExplanationSection({
     usingExternal,
   ]);
 
-  // Clean up speech synthesis on unmount
   useEffect(() => {
     return () => {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -273,26 +268,24 @@ export function VideoExplanationSection({
     <section
       id="video-explanation"
       aria-label="Watch the Video Explanation"
-      className="rounded-2xl bg-[#191427] border border-[#C4B5FD]/20 p-5 sm:p-6 shadow-[0_14px_36px_rgba(6,4,14,0.4)] space-y-6"
+      className="rounded-xl bg-[#F7F7F8] border border-[#E5E7EB] p-4 sm:p-5 space-y-5"
     >
       {/* Section Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs font-medium text-[#C4B5FD]">
-            <Film className="w-4 h-4 text-[#9B7BFF]" aria-hidden="true" />
+          <div className="flex items-center gap-1.5 text-xs font-medium text-[#565869]">
+            <Film className="w-3.5 h-3.5 text-[#10A37F]" aria-hidden="true" />
             <span>Visual Concept &amp; Walkthrough Player</span>
           </div>
-          <h3 className="text-lg sm:text-xl font-bold text-[#F8F7FC]">
+          <h3 className="text-base sm:text-lg font-semibold text-[#202123]">
             Watch the Video Explanation
           </h3>
-          <p className="text-xs sm:text-sm text-[#B8ADD9]">
-            {BINARY_SEARCH_VIDEO_TITLE}
-          </p>
+          <p className="text-xs text-[#6E6E80]">{BINARY_SEARCH_VIDEO_TITLE}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <div className="inline-flex items-center gap-1.5 text-xs font-mono tabular-nums text-[#C4B5FD] bg-[#100D1C] border border-[#C4B5FD]/15 rounded-xl px-3 py-2">
-            <Clock className="w-3.5 h-3.5 text-[#9B7BFF]" aria-hidden="true" />
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="inline-flex items-center gap-1.5 text-xs font-mono tabular-nums text-[#374151] bg-white border border-[#E5E7EB] rounded-lg px-3 py-1.5">
+            <Clock className="w-3.5 h-3.5 text-[#10A37F]" aria-hidden="true" />
             <span>
               Duration {formatTime(BINARY_SEARCH_VIDEO_DURATION_SEC)}
             </span>
@@ -305,7 +298,7 @@ export function VideoExplanationSection({
                 setIsPlaying(false);
                 setPreferAnimated((prev) => !prev);
               }}
-              className="px-3 py-2 rounded-xl bg-[#100D1C] border border-[#C4B5FD]/20 text-xs font-medium text-[#C4B5FD] hover:text-white hover:border-[#9B7BFF]/60 transition-colors whitespace-nowrap shrink-0 min-h-[36px]"
+              className="px-3 py-1.5 rounded-lg bg-white border border-[#E5E7EB] text-xs font-medium text-[#374151] hover:bg-[#ECECF1] transition-colors whitespace-nowrap shrink-0 min-h-[34px]"
             >
               {usingExternal
                 ? 'Switch to Animated Trace'
@@ -318,7 +311,7 @@ export function VideoExplanationSection({
       {/* Video Player Viewport */}
       {usingExternal && trustedExternal ? (
         <div className="space-y-3">
-          <div className="rounded-2xl overflow-hidden bg-[#100D1C] border border-[#C4B5FD]/20 aspect-video">
+          <div className="rounded-lg overflow-hidden bg-black border border-[#E5E7EB] aspect-video">
             {trustedExternal.kind === 'embed' ? (
               <iframe
                 key={embedKey}
@@ -337,7 +330,7 @@ export function VideoExplanationSection({
                 onPlay={() => setIsPlaying(true)}
                 onPause={() => setIsPlaying(false)}
                 onError={() => setExternalError(true)}
-                className="w-full h-full object-contain bg-[#100D1C]"
+                className="w-full h-full object-contain bg-black"
               >
                 <track
                   kind="captions"
@@ -350,14 +343,14 @@ export function VideoExplanationSection({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-[#B8ADD9]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-[#6E6E80]">
               External educational video configured.
             </span>
             <button
               type="button"
               onClick={handleWatchAgain}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#100D1C] border border-[#C4B5FD]/20 text-xs font-medium text-[#C4B5FD] hover:text-white transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E5E7EB] text-xs font-medium text-[#374151] hover:bg-[#ECECF1] transition-colors whitespace-nowrap shrink-0 min-h-[36px]"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Watch Again</span>
@@ -365,17 +358,16 @@ export function VideoExplanationSection({
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl bg-[#100D1C] border border-[#C4B5FD]/20 overflow-hidden">
-          {/* Animated Video Canvas */}
-          <div className="p-4 sm:p-6 space-y-5">
+        <div className="rounded-xl bg-white border border-[#E5E7EB] overflow-hidden">
+          <div className="p-4 sm:p-5 space-y-4">
             {/* Top Chapter Overlay Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs sm:text-sm font-semibold text-[#9B7BFF]">
+              <div className="text-xs sm:text-sm font-semibold text-[#202123]">
                 {activeChapter.title}
               </div>
-              <div className="flex items-center gap-3 text-xs font-mono tabular-nums text-[#C4B5FD]">
+              <div className="flex items-center gap-3 text-xs font-mono tabular-nums text-[#565869]">
                 {activeChapter.complexityNote && (
-                  <span className="text-[#34D399] font-semibold">
+                  <span className="text-[#059669] font-semibold">
                     {activeChapter.complexityNote}
                   </span>
                 )}
@@ -385,7 +377,7 @@ export function VideoExplanationSection({
 
             {/* Animated Array & Pointers */}
             <div className="overflow-x-auto pb-1">
-              <div className="grid grid-cols-9 gap-1.5 sm:gap-2 min-w-[540px]">
+              <div className="grid grid-cols-9 gap-1.5 min-w-[520px]">
                 {OFFICIAL_PRACTICE_PROBLEM.array.map((value, idx) => {
                   const inRange =
                     idx >= activeChapter.low && idx <= activeChapter.high;
@@ -401,16 +393,15 @@ export function VideoExplanationSection({
                   if (isHigh) pointers.push('high');
 
                   let boxClasses =
-                    'bg-[#191427]/50 border-[#C4B5FD]/10 text-[#B8ADD9]/40';
+                    'bg-[#F7F7F8] border-[#E5E7EB] text-[#9CA3AF]';
                   if (isTargetMatch) {
                     boxClasses =
-                      'bg-[#34D399]/18 border-[#34D399] text-[#F8F7FC] scale-[1.03]';
+                      'bg-[#ECFDF5] border-[#10A37F] text-[#065F46] scale-[1.03]';
                   } else if (isMid) {
                     boxClasses =
-                      'bg-[#9B7BFF]/25 border-[#9B7BFF] text-[#F8F7FC] scale-[1.03]';
+                      'bg-[#EEF2FF] border-[#4F46E5] text-[#1E1B4B] scale-[1.03]';
                   } else if (inRange) {
-                    boxClasses =
-                      'bg-[#231C38] border-[#C4B5FD]/35 text-[#F8F7FC]';
+                    boxClasses = 'bg-white border-[#D1D5DB] text-[#202123]';
                   }
 
                   return (
@@ -418,25 +409,25 @@ export function VideoExplanationSection({
                       <div className="h-5 flex items-center justify-center mb-1">
                         {pointers.length > 0 && (
                           <span
-                            className={`font-mono text-[11px] font-semibold whitespace-nowrap ${
+                            className={`font-mono text-[10px] font-semibold whitespace-nowrap ${
                               isTargetMatch
-                                ? 'text-[#34D399]'
+                                ? 'text-[#059669]'
                                 : isMid
-                                  ? 'text-[#9B7BFF]'
-                                  : 'text-[#C4B5FD]'
+                                  ? 'text-[#4F46E5]'
+                                  : 'text-[#374151]'
                             }`}
                           >
-                            {pointers.join(' · ')}
+                            {pointers.join('·')}
                           </span>
                         )}
                       </div>
                       <div
-                        className={`w-full rounded-xl border px-1.5 py-3 flex flex-col items-center justify-center transition-all duration-300 ${boxClasses}`}
+                        className={`w-full rounded-lg border px-1.5 py-2.5 flex flex-col items-center justify-center transition-all duration-300 ${boxClasses}`}
                       >
-                        <span className="font-mono tabular-nums text-base sm:text-lg font-semibold leading-none">
+                        <span className="font-mono tabular-nums text-sm sm:text-base font-semibold leading-none">
                           {value}
                         </span>
-                        <span className="font-mono tabular-nums text-[10px] mt-1.5 opacity-80">
+                        <span className="font-mono tabular-nums text-[10px] mt-1 opacity-75">
                           idx {idx}
                         </span>
                       </div>
@@ -447,17 +438,17 @@ export function VideoExplanationSection({
             </div>
 
             {/* Live Comparison Callout */}
-            <div className="rounded-xl bg-[#191427] border border-[#C4B5FD]/15 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
-              <div className="flex items-center gap-2 font-medium text-[#F8F7FC]">
+            <div className="rounded-lg bg-[#F7F7F8] border border-[#E5E7EB] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+              <div className="flex items-center gap-2 font-medium text-[#202123]">
                 {activeChapter.found && (
                   <CheckCircle2
-                    className="w-4 h-4 text-[#34D399] shrink-0"
+                    className="w-4 h-4 text-[#10A37F] shrink-0"
                     aria-hidden="true"
                   />
                 )}
                 <span>{activeChapter.comparisonText}</span>
               </div>
-              <div className="font-mono tabular-nums text-xs text-[#C4B5FD]">
+              <div className="font-mono tabular-nums text-xs text-[#6E6E80]">
                 low={activeChapter.low} · high={activeChapter.high}
                 {activeChapter.mid !== null ? ` · mid=${activeChapter.mid}` : ''}
               </div>
@@ -467,7 +458,7 @@ export function VideoExplanationSection({
             {showCaptions && (
               <div
                 aria-live="polite"
-                className="rounded-xl bg-black/55 border border-[#C4B5FD]/15 px-4 py-3 text-center text-xs sm:text-sm text-[#F8F7FC] leading-relaxed"
+                className="rounded-lg bg-[#202123] px-4 py-2.5 text-center text-xs sm:text-sm text-white leading-relaxed"
               >
                 {activeChapter.caption}
               </div>
@@ -475,9 +466,8 @@ export function VideoExplanationSection({
           </div>
 
           {/* Player Controls & Scrubber */}
-          <div className="px-4 sm:px-6 py-4 bg-[#141021] border-t border-[#C4B5FD]/12 space-y-3">
-            {/* Timeline Scrubber */}
-            <div className="space-y-1.5">
+          <div className="px-4 sm:px-5 py-3.5 bg-[#F7F7F8] border-t border-[#E5E7EB] space-y-3">
+            <div className="space-y-1">
               <label htmlFor="video-scrubber" className="sr-only">
                 Video explanation timeline
               </label>
@@ -489,31 +479,30 @@ export function VideoExplanationSection({
                 step={0.25}
                 value={currentTime}
                 onChange={(e) => handleSeek(Number(e.target.value))}
-                className="w-full accent-[#9B7BFF] cursor-pointer"
+                className="w-full accent-[#202123] cursor-pointer"
               />
-              <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#B8ADD9]">
+              <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#6E6E80]">
                 <span>{formatTime(currentTime)}</span>
                 <span>{Math.round(progressPct)}%</span>
                 <span>{formatTime(BINARY_SEARCH_VIDEO_DURATION_SEC)}</span>
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={handleTogglePlay}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#9B7BFF] hover:bg-[#8A66FF] text-[#100D1C] font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#202123] hover:bg-[#343541] text-white font-medium text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
                 >
                   {isPlaying ? (
                     <>
-                      <Pause className="w-4 h-4" aria-hidden="true" />
+                      <Pause className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Pause</span>
                     </>
                   ) : (
                     <>
-                      <Play className="w-4 h-4" aria-hidden="true" />
+                      <Play className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>
                         {currentTime > 0 &&
                         currentTime < BINARY_SEARCH_VIDEO_DURATION_SEC
@@ -527,7 +516,7 @@ export function VideoExplanationSection({
                 <button
                   type="button"
                   onClick={handleWatchAgain}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#191427] border border-[#C4B5FD]/20 text-xs sm:text-sm font-medium text-[#C4B5FD] hover:text-white hover:border-[#9B7BFF]/60 transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#E5E7EB] text-xs sm:text-sm font-medium text-[#374151] hover:bg-[#ECECF1] transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Watch Again</span>
@@ -539,10 +528,10 @@ export function VideoExplanationSection({
                   type="button"
                   onClick={() => setShowCaptions((prev) => !prev)}
                   aria-pressed={showCaptions}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 min-h-[40px] ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 min-h-[36px] ${
                     showCaptions
-                      ? 'bg-[#9B7BFF]/20 border-[#9B7BFF] text-[#F8F7FC]'
-                      : 'bg-[#191427] border-[#C4B5FD]/20 text-[#B8ADD9]'
+                      ? 'bg-[#202123] border-[#202123] text-white'
+                      : 'bg-white border-[#E5E7EB] text-[#565869]'
                   }`}
                 >
                   <Subtitles className="w-3.5 h-3.5" aria-hidden="true" />
@@ -554,10 +543,10 @@ export function VideoExplanationSection({
                     type="button"
                     onClick={() => setNarrationEnabled((prev) => !prev)}
                     aria-pressed={narrationEnabled}
-                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 min-h-[40px] ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 min-h-[36px] ${
                       narrationEnabled
-                        ? 'bg-[#9B7BFF]/20 border-[#9B7BFF] text-[#F8F7FC]'
-                        : 'bg-[#191427] border-[#C4B5FD]/20 text-[#B8ADD9]'
+                        ? 'bg-[#202123] border-[#202123] text-white'
+                        : 'bg-white border-[#E5E7EB] text-[#565869]'
                     }`}
                   >
                     {narrationEnabled ? (
@@ -575,16 +564,16 @@ export function VideoExplanationSection({
       )}
 
       {/* Explanation Transcript */}
-      <div className="pt-2 border-t border-[#C4B5FD]/12 space-y-3">
+      <div className="pt-2 border-t border-[#E5E7EB] space-y-2.5">
         <div className="flex items-center justify-between gap-3">
-          <h4 className="text-sm font-semibold text-[#F8F7FC]">
+          <h4 className="text-xs sm:text-sm font-semibold text-[#202123]">
             Explanation Transcript
           </h4>
           <button
             type="button"
             onClick={() => setShowTranscript((prev) => !prev)}
             aria-expanded={showTranscript}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#100D1C] border border-[#C4B5FD]/20 text-xs font-medium text-[#C4B5FD] hover:text-white transition-colors whitespace-nowrap shrink-0 min-h-[36px]"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#E5E7EB] text-xs font-medium text-[#374151] hover:bg-[#ECECF1] transition-colors whitespace-nowrap shrink-0 min-h-[32px]"
           >
             <span>{showTranscript ? 'Hide Transcript' : 'Show Transcript'}</span>
             {showTranscript ? (
@@ -596,7 +585,7 @@ export function VideoExplanationSection({
         </div>
 
         {showTranscript && (
-          <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
+          <div className="space-y-1.5 max-h-[240px] overflow-y-auto pr-1">
             {BINARY_SEARCH_VIDEO_CHAPTERS.map((ch) => {
               const isCurrent = !usingExternal && activeChapter.id === ch.id;
               return (
@@ -609,21 +598,21 @@ export function VideoExplanationSection({
                     }
                     handleSeek(ch.startSec);
                   }}
-                  className={`w-full text-left rounded-xl border p-3.5 transition-colors ${
+                  className={`w-full text-left rounded-lg border p-3 transition-colors ${
                     isCurrent
-                      ? 'bg-[#9B7BFF]/14 border-[#9B7BFF]/50'
-                      : 'bg-[#100D1C] border-[#C4B5FD]/12 hover:border-[#C4B5FD]/30'
+                      ? 'bg-[#ECFDF5]/60 border-[#10A37F]'
+                      : 'bg-white border-[#E5E7EB] hover:border-[#D1D5DB]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="text-xs font-semibold text-[#C4B5FD]">
+                  <div className="flex items-center justify-between gap-2 mb-0.5">
+                    <span className="text-xs font-semibold text-[#202123]">
                       {ch.title}
                     </span>
-                    <span className="font-mono tabular-nums text-[11px] text-[#B8ADD9]">
+                    <span className="font-mono tabular-nums text-[11px] text-[#6E6E80]">
                       {formatTime(ch.startSec)}
                     </span>
                   </div>
-                  <p className="text-xs sm:text-sm text-[#B8ADD9] leading-relaxed">
+                  <p className="text-xs text-[#565869] leading-relaxed">
                     {ch.narration}
                   </p>
                 </button>
@@ -634,11 +623,11 @@ export function VideoExplanationSection({
       </div>
 
       {/* Key Learning Points Below Video */}
-      <div className="pt-4 border-t border-[#C4B5FD]/12 space-y-2.5">
-        <h4 className="text-sm font-semibold text-[#F8F7FC]">
+      <div className="pt-3 border-t border-[#E5E7EB] space-y-2">
+        <h4 className="text-xs sm:text-sm font-semibold text-[#202123]">
           Key Learning Points
         </h4>
-        <ul className="space-y-2 text-sm text-[#B8ADD9] leading-relaxed list-disc pl-5">
+        <ul className="space-y-1.5 text-xs sm:text-sm text-[#374151] leading-relaxed list-disc pl-5">
           {BINARY_SEARCH_KEY_POINTS.map((point, idx) => (
             <li key={idx}>{point}</li>
           ))}

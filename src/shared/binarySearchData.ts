@@ -81,6 +81,46 @@ export interface PracticeProblemData {
   target: number;
 }
 
+export type ChatMode = 'open_tutor' | 'socratic_challenge';
+
+export type FeedbackRating = 'like' | 'dislike' | null;
+
+export interface ChatAttachment {
+  name: string;
+  size: number;
+  content: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+  feedback?: FeedbackRating;
+  attachment?: { name: string; size: number };
+  showVisualizer?: boolean;
+  showVideo?: boolean;
+  showWrittenSolution?: boolean;
+  summary?: UnderstandingSummary | null;
+  solution?: ReferenceSolution | null;
+  turnNumber?: number;
+  action?: TutorAction;
+  hintNumber?: number;
+  isFallback?: boolean;
+  fallbackNotice?: string;
+}
+
+export interface ChatSession {
+  id: string;
+  title: string;
+  mode: ChatMode;
+  createdAt: string;
+  updatedAt: string;
+  messages: ChatMessage[];
+  linkedRunId?: string | null;
+  runState?: PublicRunState | null;
+}
+
 export interface PublicRunState {
   runId: string;
   turnCount: number;

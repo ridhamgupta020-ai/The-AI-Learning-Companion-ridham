@@ -26,15 +26,11 @@ export function BinarySearchVisualizer({
 }: BinarySearchVisualizerProps) {
   const lastIndex = array.length - 1;
 
-  // Sandbox boundary state for active thinking (never spoils the solution)
   const [sandboxLow, setSandboxLow] = useState<number>(0);
   const [sandboxHigh, setSandboxHigh] = useState<number>(lastIndex);
   const [showMidPreview, setShowMidPreview] = useState<boolean>(false);
-
-  // Official Reference Trace step index when run is completed (-1 = Initial state, 0..2 = Iterations 1..3)
   const [traceStepIndex, setTraceStepIndex] = useState<number>(0);
 
-  // Reset sandbox whenever a fresh active run starts
   useEffect(() => {
     if (runStatus === 'active' && !solution) {
       setSandboxLow(0);
@@ -102,51 +98,51 @@ export function BinarySearchVisualizer({
   return (
     <section
       aria-label="Interactive Binary Search Visualisation"
-      className="rounded-2xl bg-[#191427] border border-[#C4B5FD]/15 p-5 sm:p-6 shadow-[0_12px_32px_rgba(6,4,14,0.35)]"
+      className="rounded-xl bg-[#F7F7F8] border border-[#E5E7EB] p-4 sm:p-5 space-y-4"
     >
       {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-base sm:text-lg font-semibold text-[#F8F7FC]">
+          <h3 className="text-sm sm:text-base font-semibold text-[#202123]">
             Interactive Search Boundary Visualisation
           </h3>
-          <p className="text-xs sm:text-sm text-[#B8ADD9] mt-0.5">
+          <p className="text-xs text-[#6E6E80] mt-0.5">
             {isCompletedWithSolution
               ? 'Step through the official reference trace to inspect every boundary update.'
               : 'Test low and high boundary positions as you work out your trace.'}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-xs sm:text-sm font-mono tabular-nums text-[#F8F7FC] bg-[#100D1C] border border-[#C4B5FD]/20 rounded-xl px-3.5 py-2 shrink-0">
-          <Target className="w-4 h-4 text-[#9B7BFF]" aria-hidden="true" />
-          <span className="text-[#B8ADD9]">Target:</span>
-          <span className="font-semibold text-[#C4B5FD]">{target}</span>
+        <div className="inline-flex items-center gap-1.5 text-xs font-mono tabular-nums text-[#202123] bg-white border border-[#E5E7EB] rounded-lg px-3 py-1.5 shrink-0">
+          <Target className="w-3.5 h-3.5 text-[#10A37F]" aria-hidden="true" />
+          <span className="text-[#6E6E80]">Target:</span>
+          <span className="font-semibold text-[#202123]">{target}</span>
         </div>
       </div>
 
       {/* Live Pointer Telemetry Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
-        <div className="rounded-xl bg-[#100D1C] border border-[#C4B5FD]/12 px-3.5 py-2.5">
-          <div className="text-xs text-[#B8ADD9]">Current low</div>
-          <div className="font-mono tabular-nums text-base sm:text-lg font-semibold text-[#C4B5FD] mt-0.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="rounded-lg bg-white border border-[#E5E7EB] px-3 py-2">
+          <div className="text-[11px] text-[#6E6E80]">Current low</div>
+          <div className="font-mono tabular-nums text-sm sm:text-base font-semibold text-[#202123] mt-0.5">
             {displayLow}
           </div>
         </div>
-        <div className="rounded-xl bg-[#100D1C] border border-[#C4B5FD]/12 px-3.5 py-2.5">
-          <div className="text-xs text-[#B8ADD9]">Current high</div>
-          <div className="font-mono tabular-nums text-base sm:text-lg font-semibold text-[#C4B5FD] mt-0.5">
+        <div className="rounded-lg bg-white border border-[#E5E7EB] px-3 py-2">
+          <div className="text-[11px] text-[#6E6E80]">Current high</div>
+          <div className="font-mono tabular-nums text-sm sm:text-base font-semibold text-[#202123] mt-0.5">
             {displayHigh}
           </div>
         </div>
-        <div className="rounded-xl bg-[#100D1C] border border-[#9B7BFF]/35 px-3.5 py-2.5">
-          <div className="text-xs text-[#B8ADD9]">Current mid</div>
-          <div className="font-mono tabular-nums text-base sm:text-lg font-semibold text-[#9B7BFF] mt-0.5">
+        <div className="rounded-lg bg-white border border-[#10A37F]/40 px-3 py-2">
+          <div className="text-[11px] text-[#6E6E80]">Current mid</div>
+          <div className="font-mono tabular-nums text-sm sm:text-base font-semibold text-[#10A37F] mt-0.5">
             {displayMid !== null ? displayMid : 'Hidden'}
           </div>
         </div>
-        <div className="rounded-xl bg-[#100D1C] border border-[#C4B5FD]/12 px-3.5 py-2.5">
-          <div className="text-xs text-[#B8ADD9]">Active Range</div>
-          <div className="font-mono tabular-nums text-base sm:text-lg font-semibold text-[#F8F7FC] mt-0.5">
+        <div className="rounded-lg bg-white border border-[#E5E7EB] px-3 py-2">
+          <div className="text-[11px] text-[#6E6E80]">Active Range</div>
+          <div className="font-mono tabular-nums text-sm sm:text-base font-semibold text-[#202123] mt-0.5">
             {displayLow <= displayHigh
               ? `[${displayLow}..${displayHigh}]`
               : 'Empty'}
@@ -155,8 +151,8 @@ export function BinarySearchVisualizer({
       </div>
 
       {/* Array Cells Grid */}
-      <div className="overflow-x-auto pb-2">
-        <div className="grid grid-cols-9 gap-1.5 sm:gap-2 min-w-[560px]">
+      <div className="overflow-x-auto pb-1">
+        <div className="grid grid-cols-9 gap-1.5 min-w-[540px]">
           {array.map((value, idx) => {
             const inRange = idx >= displayLow && idx <= displayHigh;
             const isMid = displayMid === idx;
@@ -169,20 +165,19 @@ export function BinarySearchVisualizer({
               value === target;
 
             let cellStyle =
-              'bg-[#100D1C]/65 border-[#C4B5FD]/10 text-[#B8ADD9]/45';
+              'bg-[#F7F7F8] border-[#E5E7EB] text-[#9CA3AF]';
             let statusText = 'Discarded';
 
             if (isTargetFound) {
               cellStyle =
-                'bg-[#34D399]/15 border-[#34D399] text-[#F8F7FC] shadow-[0_0_20px_rgba(52,211,153,0.18)]';
+                'bg-[#ECFDF5] border-[#10A37F] text-[#065F46] ring-1 ring-[#10A37F]/30';
               statusText = 'Found';
             } else if (isMid) {
               cellStyle =
-                'bg-[#9B7BFF]/22 border-[#9B7BFF] text-[#F8F7FC] shadow-[0_0_18px_rgba(155,123,255,0.22)]';
+                'bg-[#EEF2FF] border-[#4F46E5] text-[#1E1B4B] ring-1 ring-[#4F46E5]/25';
               statusText = 'Mid';
             } else if (inRange) {
-              cellStyle =
-                'bg-[#231C38] border-[#C4B5FD]/35 text-[#F8F7FC]';
+              cellStyle = 'bg-white border-[#D1D5DB] text-[#202123]';
               statusText = 'Active';
             }
 
@@ -193,50 +188,47 @@ export function BinarySearchVisualizer({
 
             return (
               <div key={idx} className="flex flex-col items-center">
-                {/* Pointer Label Slot */}
-                <div className="h-6 flex items-center justify-center mb-1">
+                <div className="h-5 flex items-center justify-center mb-1">
                   {pointerLabels.length > 0 ? (
                     <span
-                      className={`font-mono text-[11px] font-semibold tracking-tight whitespace-nowrap ${
+                      className={`font-mono text-[10px] font-semibold tracking-tight whitespace-nowrap ${
                         isTargetFound
-                          ? 'text-[#34D399]'
+                          ? 'text-[#059669]'
                           : isMid
-                            ? 'text-[#9B7BFF]'
-                            : 'text-[#C4B5FD]'
+                            ? 'text-[#4F46E5]'
+                            : 'text-[#374151]'
                       }`}
                     >
-                      {pointerLabels.join(' · ')}
+                      {pointerLabels.join('·')}
                     </span>
                   ) : (
-                    <span className="text-[11px] text-transparent select-none">
+                    <span className="text-[10px] text-transparent select-none">
                       -
                     </span>
                   )}
                 </div>
 
-                {/* Element Box */}
                 <div
-                  className={`w-full rounded-xl border px-1.5 py-3 flex flex-col items-center justify-center transition-colors duration-150 ${cellStyle}`}
+                  className={`w-full rounded-lg border px-1.5 py-2.5 flex flex-col items-center justify-center transition-colors duration-150 ${cellStyle}`}
                 >
-                  <span className="font-mono tabular-nums text-base sm:text-lg font-semibold leading-none">
+                  <span className="font-mono tabular-nums text-sm sm:text-base font-semibold leading-none">
                     {value}
                   </span>
-                  <span className="font-mono tabular-nums text-[11px] mt-1.5 opacity-80">
+                  <span className="font-mono tabular-nums text-[10px] mt-1 opacity-75">
                     idx {idx}
                   </span>
                 </div>
 
-                {/* Explicit State Label (Dual-coded, never hue-only) */}
-                <div className="mt-1.5 h-4 flex items-center justify-center">
+                <div className="mt-1 h-4 flex items-center justify-center">
                   <span
                     className={`text-[10px] font-medium whitespace-nowrap ${
                       isTargetFound
-                        ? 'text-[#34D399]'
+                        ? 'text-[#059669]'
                         : isMid
-                          ? 'text-[#9B7BFF]'
+                          ? 'text-[#4F46E5]'
                           : inRange
-                            ? 'text-[#C4B5FD]'
-                            : 'text-[#B8ADD9]/45'
+                            ? 'text-[#565869]'
+                            : 'text-[#9CA3AF]'
                     }`}
                   >
                     {statusText}
@@ -250,16 +242,16 @@ export function BinarySearchVisualizer({
 
       {/* Controls: Sandbox Mode vs Reference Trace Stepper */}
       {isCompletedWithSolution ? (
-        <div className="mt-5 pt-4 border-t border-[#C4B5FD]/12 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="pt-3 border-t border-[#E5E7EB] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setTraceStepIndex(-1)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 min-h-[36px] ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 min-h-[34px] ${
                   traceStepIndex === -1
-                    ? 'bg-[#9B7BFF] text-[#100D1C] font-semibold'
-                    : 'bg-[#100D1C] text-[#C4B5FD] hover:bg-[#231C38]'
+                    ? 'bg-[#202123] border-[#202123] text-white'
+                    : 'bg-white border-[#E5E7EB] text-[#374151] hover:bg-[#F7F7F8]'
                 }`}
               >
                 Initial
@@ -269,10 +261,10 @@ export function BinarySearchVisualizer({
                   key={step.iteration}
                   type="button"
                   onClick={() => setTraceStepIndex(i)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 min-h-[36px] ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 min-h-[34px] ${
                     traceStepIndex === i
-                      ? 'bg-[#9B7BFF] text-[#100D1C] font-semibold'
-                      : 'bg-[#100D1C] text-[#C4B5FD] hover:bg-[#231C38]'
+                      ? 'bg-[#202123] border-[#202123] text-white'
+                      : 'bg-white border-[#E5E7EB] text-[#374151] hover:bg-[#F7F7F8]'
                   }`}
                 >
                   Iteration {step.iteration}
@@ -280,12 +272,12 @@ export function BinarySearchVisualizer({
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setTraceStepIndex((prev) => Math.max(-1, prev - 1))}
                 disabled={traceStepIndex <= -1}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#100D1C] text-[#C4B5FD] hover:bg-[#231C38] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 min-h-[36px]"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#E5E7EB] text-[#374151] hover:bg-[#F7F7F8] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 min-h-[34px]"
               >
                 <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 Prev
@@ -298,7 +290,7 @@ export function BinarySearchVisualizer({
                   )
                 }
                 disabled={traceStepIndex >= iterations.length - 1}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#100D1C] text-[#C4B5FD] hover:bg-[#231C38] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 min-h-[36px]"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#E5E7EB] text-[#374151] hover:bg-[#F7F7F8] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 min-h-[34px]"
               >
                 Next
                 <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -306,15 +298,14 @@ export function BinarySearchVisualizer({
             </div>
           </div>
 
-          {/* Step Explanation Box */}
-          <div className="rounded-xl bg-[#100D1C] border border-[#C4B5FD]/15 p-4 text-sm">
+          <div className="rounded-lg bg-white border border-[#E5E7EB] p-3.5 text-xs sm:text-sm">
             {activeIteration ? (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2 font-semibold text-[#F8F7FC]">
+                  <div className="flex items-center gap-2 font-semibold text-[#202123]">
                     {activeIteration.found && (
                       <CheckCircle2
-                        className="w-4 h-4 text-[#34D399]"
+                        className="w-4 h-4 text-[#10A37F]"
                         aria-hidden="true"
                       />
                     )}
@@ -324,24 +315,24 @@ export function BinarySearchVisualizer({
                       {activeIteration.mid}
                     </span>
                   </div>
-                  <p className="text-[#B8ADD9]">
+                  <p className="text-[#565869]">
                     array[{activeIteration.mid}] ={' '}
-                    <span className="font-mono text-[#F8F7FC]">
+                    <span className="font-mono text-[#202123]">
                       {activeIteration.midValue}
                     </span>
                     . {activeIteration.comparison}{' '}
-                    <span className="text-[#C4B5FD] font-medium">
+                    <span className="text-[#059669] font-medium">
                       {activeIteration.boundaryUpdate}
                     </span>
                   </p>
                 </div>
-                <div className="font-mono tabular-nums text-xs text-[#C4B5FD] shrink-0">
+                <div className="font-mono tabular-nums text-xs text-[#6E6E80] shrink-0">
                   low={activeIteration.low} · high={activeIteration.high} · mid=
                   {activeIteration.mid}
                 </div>
               </div>
             ) : (
-              <p className="text-[#B8ADD9]">
+              <p className="text-[#565869]">
                 Initial state: low = 0 (first index), high = {lastIndex} (last
                 index). Ready to compute mid = floor((0 + {lastIndex}) / 2).
               </p>
@@ -349,21 +340,21 @@ export function BinarySearchVisualizer({
           </div>
         </div>
       ) : (
-        <div className="mt-5 pt-4 border-t border-[#C4B5FD]/12 flex flex-wrap items-center justify-between gap-3">
+        <div className="pt-3 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-2">
-              <span className="text-xs text-[#B8ADD9]">low:</span>
-              <div className="inline-flex items-center rounded-lg bg-[#100D1C] border border-[#C4B5FD]/20">
+              <span className="text-xs text-[#6E6E80]">low:</span>
+              <div className="inline-flex items-center rounded-lg bg-white border border-[#E5E7EB]">
                 <button
                   type="button"
                   aria-label="Decrease low boundary"
                   onClick={() => handleLowChange(sandboxLow - 1)}
                   disabled={sandboxLow <= 0}
-                  className="px-2.5 py-1.5 text-xs font-mono text-[#C4B5FD] hover:text-white disabled:opacity-40 min-h-[36px]"
+                  className="px-2.5 py-1 text-xs font-mono text-[#374151] hover:text-[#202123] disabled:opacity-40 min-h-[34px]"
                 >
                   -
                 </button>
-                <span className="px-2 text-xs font-mono tabular-nums text-[#F8F7FC]">
+                <span className="px-2 text-xs font-mono tabular-nums text-[#202123]">
                   {sandboxLow}
                 </span>
                 <button
@@ -371,7 +362,7 @@ export function BinarySearchVisualizer({
                   aria-label="Increase low boundary"
                   onClick={() => handleLowChange(sandboxLow + 1)}
                   disabled={sandboxLow >= lastIndex}
-                  className="px-2.5 py-1.5 text-xs font-mono text-[#C4B5FD] hover:text-white disabled:opacity-40 min-h-[36px]"
+                  className="px-2.5 py-1 text-xs font-mono text-[#374151] hover:text-[#202123] disabled:opacity-40 min-h-[34px]"
                 >
                   +
                 </button>
@@ -379,18 +370,18 @@ export function BinarySearchVisualizer({
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-[#B8ADD9]">high:</span>
-              <div className="inline-flex items-center rounded-lg bg-[#100D1C] border border-[#C4B5FD]/20">
+              <span className="text-xs text-[#6E6E80]">high:</span>
+              <div className="inline-flex items-center rounded-lg bg-white border border-[#E5E7EB]">
                 <button
                   type="button"
                   aria-label="Decrease high boundary"
                   onClick={() => handleHighChange(sandboxHigh - 1)}
                   disabled={sandboxHigh <= 0}
-                  className="px-2.5 py-1.5 text-xs font-mono text-[#C4B5FD] hover:text-white disabled:opacity-40 min-h-[36px]"
+                  className="px-2.5 py-1 text-xs font-mono text-[#374151] hover:text-[#202123] disabled:opacity-40 min-h-[34px]"
                 >
                   -
                 </button>
-                <span className="px-2 text-xs font-mono tabular-nums text-[#F8F7FC]">
+                <span className="px-2 text-xs font-mono tabular-nums text-[#202123]">
                   {sandboxHigh}
                 </span>
                 <button
@@ -398,7 +389,7 @@ export function BinarySearchVisualizer({
                   aria-label="Increase high boundary"
                   onClick={() => handleHighChange(sandboxHigh + 1)}
                   disabled={sandboxHigh >= lastIndex}
-                  className="px-2.5 py-1.5 text-xs font-mono text-[#C4B5FD] hover:text-white disabled:opacity-40 min-h-[36px]"
+                  className="px-2.5 py-1 text-xs font-mono text-[#374151] hover:text-[#202123] disabled:opacity-40 min-h-[34px]"
                 >
                   +
                 </button>
@@ -410,10 +401,10 @@ export function BinarySearchVisualizer({
             <button
               type="button"
               onClick={() => setShowMidPreview((prev) => !prev)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 min-h-[36px] ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 min-h-[34px] ${
                 showMidPreview
-                  ? 'bg-[#9B7BFF]/20 border-[#9B7BFF] text-[#F8F7FC]'
-                  : 'bg-[#100D1C] border-[#C4B5FD]/20 text-[#C4B5FD] hover:border-[#9B7BFF]/60'
+                  ? 'bg-[#202123] border-[#202123] text-white'
+                  : 'bg-white border-[#E5E7EB] text-[#374151] hover:bg-[#F7F7F8]'
               }`}
             >
               {showMidPreview ? 'Hide mid pointer' : 'Check mid formula'}
@@ -421,7 +412,7 @@ export function BinarySearchVisualizer({
             <button
               type="button"
               onClick={handleResetSandbox}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#100D1C] border border-[#C4B5FD]/15 text-[#B8ADD9] hover:text-[#F8F7FC] transition-colors whitespace-nowrap shrink-0 min-h-[36px]"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#E5E7EB] text-[#565869] hover:text-[#202123] transition-colors whitespace-nowrap shrink-0 min-h-[34px]"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               Reset
