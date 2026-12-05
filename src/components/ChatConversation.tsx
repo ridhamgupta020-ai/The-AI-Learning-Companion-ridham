@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -18,12 +18,40 @@ import {
   type ChatSession,
   type FeedbackRating,
 } from '../shared/binarySearchData';
-import { BinarySearchVisualizer } from './BinarySearchVisualizer';
 import { MarkdownMessage } from './MarkdownMessage';
 import { MentoraMark } from './MentoraMark';
-import { UnderstandingSummaryCard } from './UnderstandingSummaryCard';
-import { VideoExplanationSection } from './VideoExplanationSection';
-import { WrittenSolutionCard } from './WrittenSolutionCard';
+
+const BinarySearchVisualizer = lazy(() =>
+  import('./BinarySearchVisualizer').then((m) => ({
+    default: m.BinarySearchVisualizer,
+  }))
+);
+const UnderstandingSummaryCard = lazy(() =>
+  import('./UnderstandingSummaryCard').then((m) => ({
+    default: m.UnderstandingSummaryCard,
+  }))
+);
+const VideoExplanationSection = lazy(() =>
+  import('./VideoExplanationSection').then((m) => ({
+    default: m.VideoExplanationSection,
+  }))
+);
+const WrittenSolutionCard = lazy(() =>
+  import('./WrittenSolutionCard').then((m) => ({
+    default: m.WrittenSolutionCard,
+  }))
+);
+
+function SectionFallback({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      className="rounded-xl bg-[#F7F7F8] border border-[#E5E7EB] p-4 text-xs text-[#6E6E80]"
+    >
+      {label}
+    </div>
+  );
+}
 
 interface ChatConversationProps {
   chat: ChatSession | null;
@@ -74,7 +102,6 @@ function AnimatedMarkdown({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) {
       setVisibleLength(content.length);
-      onDone();
       return;
     }
 
@@ -85,7 +112,6 @@ function AnimatedMarkdown({
         const next = prev + stepSize;
         if (next >= content.length) {
           window.clearInterval(timer);
-          onDone();
           return content.length;
         }
         return next;
@@ -93,7 +119,13 @@ function AnimatedMarkdown({
     }, 20);
 
     return () => window.clearInterval(timer);
-  }, [animate, content, onDone]);
+  }, [animate, content]);
+
+  useEffect(() => {
+    if (animate && visibleLength >= content.length) {
+      onDone();
+    }
+  }, [animate, visibleLength, content.length, onDone]);
 
   const displayed =
     visibleLength >= content.length ? content : content.slice(0, visibleLength);
@@ -240,208 +272,27 @@ export function ChatConversation({
           </div>
         )}
 
-        {messages.map((msg, index) => {
-          const isLastAssistant =
-            msg.role === 'assistant' && index === messages.length - 1;
-          const isTypingThis = typingMessageId === msg.id;
-
-          if (msg.role === 'user') {
-            return (
-              <div key={msg.id} className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl bg-[#F4F4F4] border border-[#E5E7EB]/80 px-4 py-2.5 text-[15px] text-[#202123] leading-relaxed space-y-1.5">
-                  {msg.attachment && (
-                    <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white border border-[#E5E7EB] text-xs text-[#565869]">
-                      <Paperclip className="w-3 h-3" aria-hidden="true" />
-                      <span>{msg.attachment.name}</span>
-                    </div>
-                  )}
-                  <p className="whitespace-pre-wrap">{msg.content}</p>
-                </div>
-              </div>
-            );
-          }
-
-          return (
-            <article key={msg.id} className="flex items-start gap-3 sm:gap-4">
-              <div className="mt-0.5 shrink-0">
-                <MentoraMark size={26} />
-              </div>
-
-              <div className="flex-1 min-w-0 space-y-4">
-                {/* Fallback notice when built-in guide or rule fallback ran */}
-                {msg.isFallback && (
-                  <div className="rounded-lg bg-[#FFFBEB] border border-[#F59E0B]/35 px-3.5 py-2 flex items-start gap-2 text-xs text-[#92400E]">
-                    <AlertTriangle
-                      className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#D97706]"
-                      aria-hidden="true"
-                    />
-                    <span>
-                      {msg.fallbackNotice ||
-                        'Fallback mode was used while the Gemini AI service was unavailable.'}
-                    </span>
-                  </div>
-                )}
-
-                {/* Hint / Socratic tag when in 3-turn challenge */}
-                {msg.hintNumber && (
-                  <div className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#F7F7F8] border border-[#E5E7EB] text-xs font-medium text-[#374151]">
-                    Hint {msg.hintNumber} of 2
-                  </div>
-                )}
-
-                {/* Main Markdown + Code Blocks */}
-                <AnimatedMarkdown
-                  content={msg.content}
-                  animate={isTypingThis}
-                  onDone={onTypingComplete}
-                />
-
-                {/* Inline Understanding Summary (on 3-turn completion) */}
-                {msg.summary && (
-                  <UnderstandingSummaryCard
-                    summary={msg.summary}
-                    solution={msg.solution ?? null}
-                    onStartNewRun={() => void onStartChallenge()}
-                  />
-                )}
-
-                {/* Inline Interactive Array & Pointer Visualiser */}
-                {msg.showVisualizer && (
-                  <BinarySearchVisualizer
-                    array={OFFICIAL_PRACTICE_PROBLEM.array}
-                    target={OFFICIAL_PRACTICE_PROBLEM.target}
-                    runStatus={msg.solution ? 'completed' : 'active'}
-                    solution={msg.solution ?? null}
-                  />
-                )}
-
-                {/* Inline Written Solution */}
-                {msg.showWrittenSolution && msg.solution && (
-                  <WrittenSolutionCard solution={msg.solution} />
-                )}
-
-                {/* Inline Video Explanation Player */}
-                {msg.showVideo && (
-                  <VideoExplanationSection
-                    externalVideoUrl={chat.runState?.externalVideoUrl}
-                  />
-                )}
-
-                {/* Message Action Row: Copy, Regenerate, Like, Dislike */}
-                <div className="flex flex-wrap items-center gap-1 pt-1 text-[#6E6E80]">
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyMessage(msg)}
-                    aria-label="Copy response"
-                    title="Copy response"
-                    className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs hover:text-[#202123] hover:bg-[#F7F7F8] transition-colors"
-                  >
-                    {copiedMsgId === msg.id ? (
-                      <>
-                        <Check
-                          className="w-3.5 h-3.5 text-[#10A37F]"
-                          aria-hidden="true"
-                        />
-                        <span>Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => void onToggleSpeakMessage(msg)}
-                    aria-label={
-                      speakingMessageId === msg.id
-                        ? 'Stop reading aloud'
-                        : 'Listen to response'
-                    }
-                    title={
-                      speakingMessageId === msg.id
-                        ? 'Stop reading aloud'
-                        : 'Listen to response'
-                    }
-                    className={`inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs transition-colors ${
-                      speakingMessageId === msg.id
-                        ? 'text-[#10A37F] bg-[#ECFDF5]'
-                        : 'hover:text-[#202123] hover:bg-[#F7F7F8]'
-                    }`}
-                  >
-                    {speakingMessageId === msg.id ? (
-                      <>
-                        <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Stop</span>
-                      </>
-                    ) : (
-                      <>
-                        <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Listen</span>
-                      </>
-                    )}
-                  </button>
-
-                  {isLastAssistant && !isSocraticActive && (
-                    <button
-                      type="button"
-                      onClick={() => void onRegenerate()}
-                      disabled={isSending}
-                      aria-label="Regenerate response"
-                      title="Regenerate response"
-                      className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs hover:text-[#202123] hover:bg-[#F7F7F8] disabled:opacity-40 transition-colors"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Regenerate</span>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void onFeedback(
-                        msg.id,
-                        msg.feedback === 'like' ? null : 'like'
-                      )
-                    }
-                    aria-label="Like response"
-                    aria-pressed={msg.feedback === 'like'}
-                    title="Good response"
-                    className={`p-1.5 rounded-lg transition-colors ${
-                      msg.feedback === 'like'
-                        ? 'text-[#10A37F] bg-[#ECFDF5]'
-                        : 'hover:text-[#202123] hover:bg-[#F7F7F8]'
-                    }`}
-                  >
-                    <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void onFeedback(
-                        msg.id,
-                        msg.feedback === 'dislike' ? null : 'dislike'
-                      )
-                    }
-                    aria-label="Dislike response"
-                    aria-pressed={msg.feedback === 'dislike'}
-                    title="Needs improvement"
-                    className={`p-1.5 rounded-lg transition-colors ${
-                      msg.feedback === 'dislike'
-                        ? 'text-[#DC2626] bg-[#FEF2F2]'
-                        : 'hover:text-[#202123] hover:bg-[#F7F7F8]'
-                    }`}
-                  >
-                    <ThumbsDown className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            </article>
-          );
-        })}
+        {messages.map((msg, index) => (
+          <ChatMessageItem
+            key={msg.id}
+            msg={msg}
+            isLastAssistant={
+              msg.role === 'assistant' && index === messages.length - 1
+            }
+            isTypingThis={typingMessageId === msg.id}
+            isSpeakingThis={speakingMessageId === msg.id}
+            isCopied={copiedMsgId === msg.id}
+            isSending={isSending}
+            isSocraticActive={isSocraticActive}
+            externalVideoUrl={chat.runState?.externalVideoUrl}
+            onTypingComplete={onTypingComplete}
+            onStartChallenge={onStartChallenge}
+            onCopyMessage={handleCopyMessage}
+            onToggleSpeakMessage={onToggleSpeakMessage}
+            onRegenerate={onRegenerate}
+            onFeedback={onFeedback}
+          />
+        ))}
 
         {/* Thinking / Typing Indicator while awaiting response */}
         {isSending && (
@@ -479,3 +330,233 @@ export function ChatConversation({
     </div>
   );
 }
+
+interface ChatMessageItemProps {
+  msg: ChatMessage;
+  isLastAssistant: boolean;
+  isTypingThis: boolean;
+  isSpeakingThis: boolean;
+  isCopied: boolean;
+  isSending: boolean;
+  isSocraticActive: boolean;
+  externalVideoUrl?: string | null;
+  onTypingComplete: () => void;
+  onStartChallenge: () => Promise<void>;
+  onCopyMessage: (msg: ChatMessage) => Promise<void>;
+  onToggleSpeakMessage: (msg: ChatMessage) => Promise<void>;
+  onRegenerate: () => Promise<void>;
+  onFeedback: (messageId: string, rating: FeedbackRating) => Promise<void>;
+}
+
+const ChatMessageItem = memo(function ChatMessageItem({
+  msg,
+  isLastAssistant,
+  isTypingThis,
+  isSpeakingThis,
+  isCopied,
+  isSending,
+  isSocraticActive,
+  externalVideoUrl,
+  onTypingComplete,
+  onStartChallenge,
+  onCopyMessage,
+  onToggleSpeakMessage,
+  onRegenerate,
+  onFeedback,
+}: ChatMessageItemProps) {
+  if (msg.role === 'user') {
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[85%] rounded-2xl bg-[#F4F4F4] border border-[#E5E7EB]/80 px-4 py-2.5 text-[15px] text-[#202123] leading-relaxed space-y-1.5">
+          {msg.attachment && (
+            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white border border-[#E5E7EB] text-xs text-[#565869]">
+              <Paperclip className="w-3 h-3" aria-hidden="true" />
+              <span>{msg.attachment.name}</span>
+            </div>
+          )}
+          <p className="whitespace-pre-wrap">{msg.content}</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <article className="flex items-start gap-3 sm:gap-4">
+      <div className="mt-0.5 shrink-0">
+        <MentoraMark size={26} />
+      </div>
+
+      <div className="flex-1 min-w-0 space-y-4">
+        {msg.isFallback && (
+          <div className="rounded-lg bg-[#FFFBEB] border border-[#F59E0B]/35 px-3.5 py-2 flex items-start gap-2 text-xs text-[#92400E]">
+            <AlertTriangle
+              className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#D97706]"
+              aria-hidden="true"
+            />
+            <span>
+              {msg.fallbackNotice ||
+                'Fallback mode was used while the Gemini AI service was unavailable.'}
+            </span>
+          </div>
+        )}
+
+        {msg.hintNumber && (
+          <div className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#F7F7F8] border border-[#E5E7EB] text-xs font-medium text-[#374151]">
+            Hint {msg.hintNumber} of 2
+          </div>
+        )}
+
+        <AnimatedMarkdown
+          content={msg.content}
+          animate={isTypingThis}
+          onDone={onTypingComplete}
+        />
+
+        {msg.summary && (
+          <Suspense
+            fallback={<SectionFallback label="Loading session assessment summary..." />}
+          >
+            <UnderstandingSummaryCard
+              summary={msg.summary}
+              solution={msg.solution ?? null}
+              onStartNewRun={() => void onStartChallenge()}
+            />
+          </Suspense>
+        )}
+
+        {msg.showVisualizer && (
+          <Suspense
+            fallback={<SectionFallback label="Loading interactive Binary Search visualiser..." />}
+          >
+            <BinarySearchVisualizer
+              array={OFFICIAL_PRACTICE_PROBLEM.array}
+              target={OFFICIAL_PRACTICE_PROBLEM.target}
+              runStatus={msg.solution ? 'completed' : 'active'}
+              solution={msg.solution ?? null}
+            />
+          </Suspense>
+        )}
+
+        {msg.showWrittenSolution && msg.solution && (
+          <Suspense
+            fallback={<SectionFallback label="Loading complete written solution..." />}
+          >
+            <WrittenSolutionCard solution={msg.solution} />
+          </Suspense>
+        )}
+
+        {msg.showVideo && (
+          <Suspense
+            fallback={<SectionFallback label="Loading video explanation player..." />}
+          >
+            <VideoExplanationSection externalVideoUrl={externalVideoUrl} />
+          </Suspense>
+        )}
+
+        <div className="flex flex-wrap items-center gap-1 pt-1 text-[#6E6E80]">
+          <button
+            type="button"
+            onClick={() => void onCopyMessage(msg)}
+            aria-label="Copy response"
+            title="Copy response"
+            className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs hover:text-[#202123] hover:bg-[#F7F7F8] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202123]"
+          >
+            {isCopied ? (
+              <>
+                <Check
+                  className="w-3.5 h-3.5 text-[#10A37F]"
+                  aria-hidden="true"
+                />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Copy</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void onToggleSpeakMessage(msg)}
+            aria-label={
+              isSpeakingThis ? 'Stop reading aloud' : 'Listen to response'
+            }
+            title={
+              isSpeakingThis ? 'Stop reading aloud' : 'Listen to response'
+            }
+            className={`inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202123] ${
+              isSpeakingThis
+                ? 'text-[#10A37F] bg-[#ECFDF5]'
+                : 'hover:text-[#202123] hover:bg-[#F7F7F8]'
+            }`}
+          >
+            {isSpeakingThis ? (
+              <>
+                <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Stop</span>
+              </>
+            ) : (
+              <>
+                <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Listen</span>
+              </>
+            )}
+          </button>
+
+          {isLastAssistant && !isSocraticActive && (
+            <button
+              type="button"
+              onClick={() => void onRegenerate()}
+              disabled={isSending}
+              aria-label="Regenerate response"
+              title="Regenerate response"
+              className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs hover:text-[#202123] hover:bg-[#F7F7F8] disabled:opacity-40 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202123]"
+            >
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Regenerate</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() =>
+              void onFeedback(msg.id, msg.feedback === 'like' ? null : 'like')
+            }
+            aria-label="Like response"
+            aria-pressed={msg.feedback === 'like'}
+            title="Good response"
+            className={`p-1.5 rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202123] ${
+              msg.feedback === 'like'
+                ? 'text-[#10A37F] bg-[#ECFDF5]'
+                : 'hover:text-[#202123] hover:bg-[#F7F7F8]'
+            }`}
+          >
+            <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              void onFeedback(
+                msg.id,
+                msg.feedback === 'dislike' ? null : 'dislike'
+              )
+            }
+            aria-label="Dislike response"
+            aria-pressed={msg.feedback === 'dislike'}
+            title="Needs improvement"
+            className={`p-1.5 rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202123] ${
+              msg.feedback === 'dislike'
+                ? 'text-[#DC2626] bg-[#FEF2F2]'
+                : 'hover:text-[#202123] hover:bg-[#F7F7F8]'
+            }`}
+          >
+            <ThumbsDown className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+});

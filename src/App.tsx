@@ -297,6 +297,13 @@ export default function App() {
 
   return (
     <div className="h-screen w-full flex bg-white text-[#202123] overflow-hidden">
+      <a
+        href="#main-chat"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-[#202123] focus:text-white focus:text-xs focus:font-medium"
+      >
+        Skip to conversation
+      </a>
+
       {/* Left Collapsible Sidebar */}
       <ChatSidebar
         chats={chats}
@@ -313,7 +320,15 @@ export default function App() {
       />
 
       {/* Main Conversation Column */}
-      <div className="flex-1 flex flex-col min-w-0 h-full bg-white">
+      <main
+        id="main-chat"
+        aria-label="Binary Search AI Tutor workspace"
+        className="flex-1 flex flex-col min-w-0 h-full bg-white"
+      >
+        <div className="sr-only" aria-live="polite">
+          {isSending ? 'Generating Binary Search tutor response.' : ''}
+        </div>
+
         {/* Minimal Top Header */}
         <header className="h-14 px-3 sm:px-4 border-b border-[#E5E7EB]/80 flex items-center justify-between gap-3 shrink-0 bg-white">
           <div className="flex items-center gap-2 min-w-0">
@@ -428,7 +443,7 @@ export default function App() {
               : 'Ask anything about Binary Search...'
           }
         />
-      </div>
+      </main>
     </div>
   );
 }

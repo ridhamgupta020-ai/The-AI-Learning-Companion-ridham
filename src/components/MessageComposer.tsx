@@ -160,6 +160,17 @@ export function MessageComposer({
     };
   }, [cleanupAudioResources]);
 
+  useEffect(() => {
+    if (!showVoiceSettings) return;
+    const handleGlobalKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowVoiceSettings(false);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [showVoiceSettings]);
+
   const canSend =
     !isSending &&
     !disabled &&
@@ -627,7 +638,7 @@ export function MessageComposer({
             disabled={isSending || disabled || voiceStatus !== 'idle'}
             aria-label="Attach code or text file"
             title="Attach code or text file"
-            className="p-2 rounded-xl text-[#565869] hover:text-[#202123] hover:bg-[#F7F7F8] disabled:opacity-40 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
+            className="p-2 rounded-xl text-[#565869] hover:text-[#202123] hover:bg-[#F7F7F8] disabled:opacity-40 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202123]"
           >
             <Paperclip className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -654,7 +665,7 @@ export function MessageComposer({
             aria-label="Voice-to-Code settings"
             title="Voice-to-Code settings"
             aria-expanded={showVoiceSettings}
-            className={`p-2 rounded-xl transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center ${
+            className={`p-2 rounded-xl transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202123] ${
               showVoiceSettings || vocalizeResponse
                 ? 'text-[#10A37F] bg-[#ECFDF5]'
                 : 'text-[#565869] hover:text-[#202123] hover:bg-[#F7F7F8]'
@@ -683,7 +694,7 @@ export function MessageComposer({
                 ? 'Stop voice recording'
                 : 'Speak your question (Voice-to-Code)'
             }
-            className={`p-2 rounded-xl transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center ${
+            className={`p-2 rounded-xl transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202123] ${
               voiceStatus === 'listening'
                 ? 'bg-[#10A37F] text-white hover:bg-[#0E8C6D]'
                 : 'text-[#565869] hover:text-[#202123] hover:bg-[#F7F7F8]'
@@ -702,7 +713,7 @@ export function MessageComposer({
             disabled={!canSend}
             aria-label="Send message"
             title="Send message"
-            className="p-2 rounded-xl bg-[#202123] text-white hover:bg-[#343541] disabled:bg-[#E5E7EB] disabled:text-[#9CA3AF] disabled:cursor-not-allowed transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
+            className="p-2 rounded-xl bg-[#202123] text-white hover:bg-[#343541] disabled:bg-[#E5E7EB] disabled:text-[#9CA3AF] disabled:cursor-not-allowed transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202123]"
           >
             <ArrowUp className="w-4 h-4" aria-hidden="true" />
           </button>

@@ -1,3 +1,5 @@
+import { traceBinarySearch } from './binarySearchAlgorithm.ts';
+
 export type UnderstandingLabel =
   | 'Demonstrated Understanding'
   | 'Developing'
@@ -173,44 +175,18 @@ export const OFFICIAL_PRACTICE_PROBLEM: PracticeProblemData = {
   target: 31,
 };
 
+const OFFICIAL_TRACE = traceBinarySearch(
+  OFFICIAL_PRACTICE_PROBLEM.array,
+  OFFICIAL_PRACTICE_PROBLEM.target
+);
+
 export const OFFICIAL_REFERENCE_SOLUTION: ReferenceSolution = {
-  array: [3, 8, 12, 17, 23, 31, 38, 42, 56],
-  target: 31,
-  iterations: [
-    {
-      iteration: 1,
-      low: 0,
-      high: 8,
-      mid: 4,
-      midValue: 23,
-      comparison: '31 is greater than 23.',
-      boundaryUpdate: 'Update low = 5.',
-      found: false,
-    },
-    {
-      iteration: 2,
-      low: 5,
-      high: 8,
-      mid: 6,
-      midValue: 38,
-      comparison: '31 is smaller than 38.',
-      boundaryUpdate: 'Update high = 5.',
-      found: false,
-    },
-    {
-      iteration: 3,
-      low: 5,
-      high: 5,
-      mid: 5,
-      midValue: 31,
-      comparison: '31 equals array[5].',
-      boundaryUpdate: 'Target found.',
-      found: true,
-    },
-  ],
-  finalIndex: 5,
-  middleElementsInspected: 3,
-  searchSuccessful: true,
+  array: OFFICIAL_TRACE.array,
+  target: OFFICIAL_TRACE.target,
+  iterations: OFFICIAL_TRACE.iterations,
+  finalIndex: OFFICIAL_TRACE.finalIndex,
+  middleElementsInspected: OFFICIAL_TRACE.middleElementsInspected,
+  searchSuccessful: OFFICIAL_TRACE.searchSuccessful,
   whyCorrect:
     'Because the array [3, 8, 12, 17, 23, 31, 38, 42, 56] is sorted in ascending order and zero-indexed, comparing the middle element at each step safely eliminates an entire half of the remaining candidates. At index 4, 23 < 31 proves 31 cannot lie in indices 0..4 (low updates to 5). At index 6, 38 > 31 proves 31 cannot lie in indices 6..8 (high updates to 5). Narrowing to low = 5, high = 5 inspects array[5] = 31 and confirms target 31 sits at index 5 in 3 middle comparisons.',
   examplesAndConcepts: [

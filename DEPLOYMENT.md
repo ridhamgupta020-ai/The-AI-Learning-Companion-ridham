@@ -48,4 +48,4 @@ If hosting the frontend separately on Vercel:
 
 ## 4. Operational Notes & Limitations
 - Render's free web service spins down after inactivity; the first request after idle may take ~30–50 seconds to wake.
-- Because no user database or authentication is required, runs live in backend memory. Redeploying or restarting the Render instance clears active runs.
+- Active Socratic runs and chat history are persisted to `.data/runs.json` and `.data/chats.json` across restarts; however, Render's free web service uses an ephemeral filesystem that resets on redeploy or instance replacement.

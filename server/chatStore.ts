@@ -20,18 +20,28 @@ import {
   submitLearnerMessage,
 } from './tutorEngine.ts';
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
-const CHATS_FILE = path.join(DATA_DIR, 'chats.json');
 const MAX_STORED_CHATS = 100;
 
 const chats = new Map<string, ChatSession>();
-let hydrated = false;
+let hydratedDir: string | null = null;
+let persistChain: Promise<void> = Promise.resolve();
+
+function resolveDataDir(): string {
+  const override = process.env.MENTORA_DATA_DIR?.trim();
+  return override ? path.resolve(override) : path.resolve(process.cwd(), '.data');
+}
+
+function resolveChatsFile(): string {
+  return path.join(resolveDataDir(), 'chats.json');
+}
 
 async function ensureHydrated(): Promise<void> {
-  if (hydrated) return;
-  hydrated = true;
+  const dir = resolveDataDir();
+  if (hydratedDir === dir) return;
+  hydratedDir = dir;
+  chats.clear();
   try {
-    const raw = await fs.readFile(CHATS_FILE, 'utf8');
+    const raw = await fs.readFile(resolveChatsFile(), 'utf8');
     const parsed = JSON.parse(raw) as ChatSession[];
     if (Array.isArray(parsed)) {
       for (const item of parsed) {
@@ -46,17 +56,29 @@ async function ensureHydrated(): Promise<void> {
 }
 
 async function persistChats(): Promise<void> {
-  try {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    const ordered = Array.from(chats.values())
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .slice(0, MAX_STORED_CHATS);
-    const tmpFile = `${CHATS_FILE}.tmp`;
-    await fs.writeFile(tmpFile, JSON.stringify(ordered, null, 2), 'utf8');
-    await fs.rename(tmpFile, CHATS_FILE);
-  } catch {
-    // Non-fatal in read-only or ephemeral environments
-  }
+  const targetDir = resolveDataDir();
+  const targetFile = path.join(targetDir, 'chats.json');
+  const ordered = Array.from(chats.values())
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, MAX_STORED_CHATS);
+
+  persistChain = persistChain
+    .then(async () => {
+      await fs.mkdir(targetDir, { recursive: true });
+      const tmpFile = `${targetFile}.tmp`;
+      await fs.writeFile(tmpFile, JSON.stringify(ordered, null, 2), 'utf8');
+      await fs.rename(tmpFile, targetFile);
+    })
+    .catch(() => {
+      // Non-fatal in read-only or ephemeral environments
+    });
+
+  await persistChain;
+}
+
+export function resetChatsCacheForTest(): void {
+  hydratedDir = null;
+  chats.clear();
 }
 
 function nowIso(): string {

@@ -1,4 +1,7 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import fsPromises from 'node:fs/promises';
+import path from 'node:path';
 import {
   OFFICIAL_PRACTICE_PROBLEM,
   OFFICIAL_REFERENCE_SOLUTION,
@@ -39,6 +42,70 @@ const RUN_TTL_MS = 4 * 60 * 60 * 1000;
 const MAX_ACTIVE_RUNS = 2000;
 
 const runs = new Map<string, ServerRunRecord>();
+let hydratedDir: string | null = null;
+let persistChain: Promise<void> = Promise.resolve();
+
+function resolveDataDir(): string {
+  const override = process.env.MENTORA_DATA_DIR?.trim();
+  return override ? path.resolve(override) : path.resolve(process.cwd(), '.data');
+}
+
+function resolveRunsFile(): string {
+  return path.join(resolveDataDir(), 'runs.json');
+}
+
+function ensureRunsHydrated(): void {
+  const dir = resolveDataDir();
+  if (hydratedDir === dir) return;
+  hydratedDir = dir;
+  runs.clear();
+  try {
+    const raw = fs.readFileSync(resolveRunsFile(), 'utf8');
+    const parsed = JSON.parse(raw) as ServerRunRecord[];
+    if (Array.isArray(parsed)) {
+      for (const item of parsed) {
+        if (item && typeof item.runId === 'string') {
+          runs.set(item.runId, item);
+        }
+      }
+      pruneStaleRuns();
+    }
+  } catch {
+    // Fresh start or read-only filesystem; run cleanly in memory
+  }
+}
+
+function schedulePersistRuns(): void {
+  const targetDir = resolveDataDir();
+  const targetFile = path.join(targetDir, 'runs.json');
+  const snapshot = Array.from(runs.values())
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, MAX_ACTIVE_RUNS);
+
+  persistChain = persistChain
+    .then(async () => {
+      await fsPromises.mkdir(targetDir, { recursive: true });
+      const tmpFile = `${targetFile}.tmp`;
+      await fsPromises.writeFile(
+        tmpFile,
+        JSON.stringify(snapshot, null, 2),
+        'utf8'
+      );
+      await fsPromises.rename(tmpFile, targetFile);
+    })
+    .catch(() => {
+      // Non-fatal in read-only or ephemeral environments
+    });
+}
+
+export async function flushRunsPersistence(): Promise<void> {
+  await persistChain;
+}
+
+export function resetRunsCacheForTest(): void {
+  hydratedDir = null;
+  runs.clear();
+}
 
 function pruneStaleRuns(): void {
   const now = Date.now();
@@ -102,6 +169,7 @@ function toPublicState(run: ServerRunRecord): PublicRunState {
 }
 
 export function createRun(): PublicRunState {
+  ensureRunsHydrated();
   pruneStaleRuns();
   const runId = crypto.randomUUID();
   const timestamp = Date.now();
@@ -132,10 +200,12 @@ export function createRun(): PublicRunState {
   };
 
   runs.set(runId, record);
+  schedulePersistRuns();
   return toPublicState(record);
 }
 
 export function getRun(runId: string): PublicRunState | null {
+  ensureRunsHydrated();
   const run = runs.get(runId);
   if (!run) return null;
   return toPublicState(run);
@@ -422,6 +492,18 @@ function collectLearnerEvidenceSummary(
 }
 
 export async function submitLearnerMessage(
+  runId: string,
+  rawMessage: string
+): Promise<{ status: number; data?: PublicRunState; error?: string }> {
+  ensureRunsHydrated();
+  const result = await processLearnerMessage(runId, rawMessage);
+  if (result.status === 200) {
+    schedulePersistRuns();
+  }
+  return result;
+}
+
+async function processLearnerMessage(
   runId: string,
   rawMessage: string
 ): Promise<{ status: number; data?: PublicRunState; error?: string }> {
@@ -762,6 +844,7 @@ function finalizeRunWithSolution(
 export function revealSolution(
   runId: string
 ): { status: number; data?: PublicRunState; error?: string } {
+  ensureRunsHydrated();
   const run = runs.get(runId);
   if (!run) {
     return { status: 404, error: 'Learning run not found. Please start a new run.' };
@@ -797,7 +880,7 @@ export function revealSolution(
         )}`
       : `The worked solution was requested immediately on Turn ${currentTurn} before submitting an independent Binary Search trace.`;
 
-  return finalizeRunWithSolution(run, {
+  const finalized = finalizeRunWithSolution(run, {
     evidenceExplanation,
     observedGap:
       priorLearnerCount > 0
@@ -809,4 +892,6 @@ export function revealSolution(
     solutionMessage:
       'Worked solution revealed as requested. Your run is now complete and assigned Getting Started. Review the written solution, reference trace, and Watch the Video Explanation section below.',
   });
+  schedulePersistRuns();
+  return finalized;
 }
