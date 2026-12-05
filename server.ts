@@ -30,10 +30,16 @@ function buildAllowedOrigins(): Set<string> {
     'http://127.0.0.1:3000',
     'http://localhost:5173',
   ]);
-  for (const envVar of [process.env.APP_URL, process.env.FRONTEND_URL]) {
-    if (envVar && envVar.trim()) {
+  const singleEnvOrigins = [process.env.APP_URL, process.env.FRONTEND_URL];
+  const listEnvOrigins = (process.env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  for (const rawOrigin of [...singleEnvOrigins, ...listEnvOrigins]) {
+    if (rawOrigin && rawOrigin.trim()) {
       try {
-        origins.add(new URL(envVar.trim()).origin);
+        origins.add(new URL(rawOrigin.trim()).origin);
       } catch {
         // Ignore malformed URL env entries
       }
@@ -42,10 +48,81 @@ function buildAllowedOrigins(): Set<string> {
   return origins;
 }
 
+function resolvePort(isProd: boolean): number {
+  if (isProd) {
+    return Number(process.env.PORT) || 3000;
+  }
+  if (process.env.DEFAULT_APP_PORT) {
+    return Number(process.env.DEFAULT_APP_PORT) || 3000;
+  }
+  if (process.env.PORT && process.env.PORT !== process.env.NGINX_PORT) {
+    return Number(process.env.PORT) || 3000;
+  }
+  return 3000;
+}
+
+async function handleMessageSubmission(
+  runId: string,
+  message: unknown,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!UUID_REGEX.test(runId)) {
+      res.status(400).json({ error: 'Invalid run identifier.' });
+      return;
+    }
+
+    if (typeof message !== 'string') {
+      res.status(400).json({
+        error: 'Request body must include a string "message" field.',
+      });
+      return;
+    }
+
+    if (message.length > 2000) {
+      res.status(400).json({
+        error:
+          'Response exceeds the 2,000-character limit. Please keep your explanation concise.',
+      });
+      return;
+    }
+
+    const result = await submitLearnerMessage(runId, message);
+    if (result.error || !result.data) {
+      res
+        .status(result.status)
+        .json({ error: result.error ?? 'Unable to process message.' });
+      return;
+    }
+
+    res.json({ run: result.data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+function handleSolutionRequest(runId: string, res: Response): void {
+  if (!UUID_REGEX.test(runId)) {
+    res.status(400).json({ error: 'Invalid run identifier.' });
+    return;
+  }
+
+  const result = revealSolution(runId);
+  if (result.error || !result.data) {
+    res
+      .status(result.status)
+      .json({ error: result.error ?? 'Unable to reveal solution.' });
+    return;
+  }
+
+  res.json({ run: result.data });
+}
+
 async function startServer(): Promise<void> {
   const app = express();
-  const port = Number(process.env.PORT) || 3000;
   const isProd = process.env.NODE_ENV === 'production';
+  const port = resolvePort(isProd);
 
   // Required behind Render / Cloud Run proxies for accurate rate limiting
   app.set('trust proxy', 1);
@@ -122,14 +199,16 @@ async function startServer(): Promise<void> {
     standardHeaders: true,
     legacyHeaders: false,
     message: {
-      error: 'Message rate limit reached. Please pause briefly before submitting again.',
+      error:
+        'Message rate limit reached. Please pause briefly before submitting again.',
     },
   });
 
-  app.use('/api', apiLimiter);
+  // Dedicated /api router isolated from Vite / static middleware
+  const apiRouter = express.Router();
+  apiRouter.use(apiLimiter);
 
-  // Health check endpoint
-  app.get('/api/health', (_req: Request, res: Response) => {
+  apiRouter.get('/health', (_req: Request, res: Response) => {
     res.json({
       status: 'ok',
       service: 'mentora-api',
@@ -138,8 +217,7 @@ async function startServer(): Promise<void> {
     });
   });
 
-  // Create a new independent tutoring run
-  app.post('/api/run', (_req: Request, res: Response) => {
+  apiRouter.post('/run', (_req: Request, res: Response) => {
     const runState = createRun();
     res.status(201).json({
       run: runState,
@@ -148,8 +226,7 @@ async function startServer(): Promise<void> {
     });
   });
 
-  // Fetch existing run state
-  app.get('/api/run/:id', (req: Request, res: Response) => {
+  apiRouter.get('/run/:id', (req: Request, res: Response) => {
     const runId = String(req.params.id ?? '');
     if (!UUID_REGEX.test(runId)) {
       res.status(400).json({ error: 'Invalid run identifier.' });
@@ -163,69 +240,66 @@ async function startServer(): Promise<void> {
     res.json({ run: runState });
   });
 
-  // Submit a learner response (consumes 1 turn, max 3)
-  app.post(
-    '/api/run/:id/message',
+  // Standard REST route: POST /api/run/:id/message
+  apiRouter.post(
+    '/run/:id/message',
     messageLimiter,
     async (req: Request, res: Response, next: NextFunction) => {
-      try {
-        const runId = String(req.params.id ?? '');
-        if (!UUID_REGEX.test(runId)) {
-          res.status(400).json({ error: 'Invalid run identifier.' });
-          return;
-        }
-
-        const body = req.body as Record<string, unknown> | undefined;
-        if (!body || typeof body.message !== 'string') {
-          res.status(400).json({
-            error: 'Request body must include a string "message" field.',
-          });
-          return;
-        }
-
-        if (body.message.length > 2000) {
-          res.status(400).json({
-            error: 'Response exceeds the 2,000-character limit. Please keep your explanation concise.',
-          });
-          return;
-        }
-
-        const result = await submitLearnerMessage(runId, body.message);
-        if (result.error || !result.data) {
-          res.status(result.status).json({ error: result.error ?? 'Unable to process message.' });
-          return;
-        }
-
-        res.json({ run: result.data });
-      } catch (err) {
-        next(err);
-      }
+      const runId = String(req.params.id ?? '');
+      const body = req.body as Record<string, unknown> | undefined;
+      await handleMessageSubmission(runId, body?.message, res, next);
     }
   );
 
-  // Reveal complete worked solution immediately (consumes 1 turn, ends run)
-  app.post('/api/run/:id/solution', (req: Request, res: Response) => {
+  // Flat fallback route: POST /api/message ({ runId, message })
+  apiRouter.post(
+    '/message',
+    messageLimiter,
+    async (req: Request, res: Response, next: NextFunction) => {
+      const body = req.body as Record<string, unknown> | undefined;
+      const runId = typeof body?.runId === 'string' ? body.runId : '';
+      await handleMessageSubmission(runId, body?.message, res, next);
+    }
+  );
+
+  // Standard REST route: POST /api/run/:id/solution
+  apiRouter.post('/run/:id/solution', (req: Request, res: Response) => {
     const runId = String(req.params.id ?? '');
-    if (!UUID_REGEX.test(runId)) {
-      res.status(400).json({ error: 'Invalid run identifier.' });
-      return;
-    }
-
-    const result = revealSolution(runId);
-    if (result.error || !result.data) {
-      res.status(result.status).json({ error: result.error ?? 'Unable to reveal solution.' });
-      return;
-    }
-
-    res.json({ run: result.data });
+    handleSolutionRequest(runId, res);
   });
 
-  // Reject unknown API routes with JSON 404
-  app.use('/api', (_req: Request, res: Response) => {
+  // Flat fallback route: POST /api/solution ({ runId })
+  apiRouter.post('/solution', (req: Request, res: Response) => {
+    const body = req.body as Record<string, unknown> | undefined;
+    const runId = typeof body?.runId === 'string' ? body.runId : '';
+    handleSolutionRequest(runId, res);
+  });
+
+  // Explicit JSON 404 inside /api router so /api/* never leaks to Vite/HTML
+  apiRouter.use((_req: Request, res: Response) => {
     res.status(404).json({ error: 'API endpoint not found.' });
   });
 
-  // JSON & CORS error handler
+  // Explicit JSON error handler inside /api router
+  apiRouter.use(
+    (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+      const message =
+        err instanceof Error ? err.message : 'Unexpected server error.';
+      if (message.includes('CORS')) {
+        res.status(403).json({ error: 'Origin not permitted.' });
+        return;
+      }
+      if (err instanceof SyntaxError) {
+        res.status(400).json({ error: 'Invalid JSON request payload.' });
+        return;
+      }
+      res.status(500).json({ error: 'Internal server error.' });
+    }
+  );
+
+  app.use('/api', apiRouter);
+
+  // Root-level CORS / JSON error handler
   app.use(
     (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
       const message =

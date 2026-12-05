@@ -8,6 +8,7 @@ import {
   type PublicRunState,
 } from './shared/binarySearchData';
 import {
+  ApiError,
   requestSolution,
   sendLearnerMessage,
   startNewRun,
@@ -26,9 +27,11 @@ export default function App() {
   const [isStartingRun, setIsStartingRun] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [sessionExpired, setSessionExpired] = useState<boolean>(false);
 
   const handleStartLearning = async () => {
     setErrorMessage(null);
+    setSessionExpired(false);
     setIsStartingRun(true);
     try {
       const response = await startNewRun();
@@ -55,11 +58,15 @@ export default function App() {
   const handleSendMessage = async (message: string) => {
     if (!run) return;
     setErrorMessage(null);
+    setSessionExpired(false);
     setIsSubmitting(true);
     try {
       const response = await sendLearnerMessage(run.runId, message);
       setRun(response.run);
     } catch (err) {
+      if (err instanceof ApiError && err.isSessionExpired) {
+        setSessionExpired(true);
+      }
       setErrorMessage(
         err instanceof Error
           ? err.message
@@ -73,11 +80,28 @@ export default function App() {
   const handleRevealSolution = async () => {
     if (!run) return;
     setErrorMessage(null);
+    setSessionExpired(false);
     setIsSubmitting(true);
     try {
       const response = await requestSolution(run.runId);
       setRun(response.run);
+      const reduceMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document
+            .getElementById('written-solution')
+            ?.scrollIntoView({
+              behavior: reduceMotion ? 'auto' : 'smooth',
+              block: 'start',
+            });
+        });
+      });
     } catch (err) {
+      if (err instanceof ApiError && err.isSessionExpired) {
+        setSessionExpired(true);
+      }
       setErrorMessage(
         err instanceof Error
           ? err.message
@@ -301,6 +325,7 @@ export default function App() {
             isSubmitting={isSubmitting}
             isStartingNewRun={isStartingRun}
             errorMessage={errorMessage}
+            sessionExpired={sessionExpired}
           />
         )}
       </main>

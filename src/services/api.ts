@@ -23,63 +23,158 @@ export interface HealthResponse {
   aiConfigured: boolean;
 }
 
-async function parseJsonResponse<T>(res: Response): Promise<T> {
+export class ApiError extends Error {
+  readonly status: number;
+  readonly isNonJson: boolean;
+  readonly isSessionExpired: boolean;
+
+  constructor(
+    message: string,
+    options: {
+      status: number;
+      isNonJson?: boolean;
+      isSessionExpired?: boolean;
+    }
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = options.status;
+    this.isNonJson = Boolean(options.isNonJson);
+    this.isSessionExpired = Boolean(options.isSessionExpired);
+  }
+}
+
+function sanitizePreview(raw: string): string {
+  return raw
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+}
+
+async function parseJsonResponse<T>(
+  res: Response,
+  endpointLabel: string
+): Promise<T> {
   const text = await res.text();
+  const contentType = res.headers.get('content-type') ?? 'unknown';
+
   let data: unknown;
   try {
     data = text ? JSON.parse(text) : {};
   } catch {
     if (res.status === 502 || res.status === 503 || res.status === 504) {
-      throw new Error(
-        `The server timed out (${res.status}). Please submit your response again.`
+      throw new ApiError(
+        `The server timed out (${res.status}) on ${endpointLabel}. Please submit your response again.`,
+        { status: res.status, isNonJson: true }
       );
     }
-    throw new Error(
-      `Received a non-JSON response from the server (HTTP ${res.status}). Please refresh and try again.`
+    const preview = sanitizePreview(text);
+    const previewNote = preview ? ` (${preview})` : '';
+    throw new ApiError(
+      `Non-JSON response from ${endpointLabel} (HTTP ${res.status}, ${contentType})${previewNote}. Please refresh and try again.`,
+      { status: res.status, isNonJson: true }
     );
   }
 
   if (!res.ok) {
     const errObj = data as { error?: string };
-    throw new Error(
-      errObj?.error || `Request failed with status ${res.status}.`
-    );
+    const message =
+      errObj?.error || `Request failed with status ${res.status}.`;
+    const isSessionExpired =
+      res.status === 404 &&
+      /not found/i.test(message);
+
+    throw new ApiError(message, {
+      status: res.status,
+      isNonJson: false,
+      isSessionExpired,
+    });
   }
 
   return data as T;
 }
 
 export async function checkHealth(): Promise<HealthResponse> {
-  const res = await fetch(`${API_BASE}/api/health`);
-  return parseJsonResponse<HealthResponse>(res);
+  const endpoint = `${API_BASE}/api/health`;
+  const res = await fetch(endpoint);
+  return parseJsonResponse<HealthResponse>(res, '/api/health');
 }
 
 export async function startNewRun(): Promise<CreateRunResponse> {
-  const res = await fetch(`${API_BASE}/api/run`, {
+  const endpoint = `${API_BASE}/api/run`;
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
   });
-  return parseJsonResponse<CreateRunResponse>(res);
+  return parseJsonResponse<CreateRunResponse>(res, '/api/run');
 }
 
 export async function sendLearnerMessage(
   runId: string,
   message: string
 ): Promise<RunMutationResponse> {
-  const res = await fetch(`${API_BASE}/api/run/${encodeURIComponent(runId)}/message`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message }),
-  });
-  return parseJsonResponse<RunMutationResponse>(res);
+  const primaryPath = `/api/run/${encodeURIComponent(runId)}/message`;
+  try {
+    const res = await fetch(`${API_BASE}${primaryPath}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message }),
+    });
+    return await parseJsonResponse<RunMutationResponse>(res, primaryPath);
+  } catch (err) {
+    if (err instanceof ApiError && err.isNonJson && err.status === 404) {
+      // Defensive fallback via flat /api/message route if proxy mishandled nested path
+      const fallbackPath = '/api/message';
+      const fallbackRes = await fetch(`${API_BASE}${fallbackPath}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ runId, message }),
+      });
+      try {
+        return await parseJsonResponse<RunMutationResponse>(
+          fallbackRes,
+          fallbackPath
+        );
+      } catch (fallbackErr) {
+        try {
+          await checkHealth();
+        } catch {
+          throw new ApiError(
+            'Unable to reach the MENTORA backend API. Please refresh the preview or restart the server.',
+            { status: 404, isNonJson: true }
+          );
+        }
+        throw fallbackErr;
+      }
+    }
+    throw err;
+  }
 }
 
 export async function requestSolution(
   runId: string
 ): Promise<RunMutationResponse> {
-  const res = await fetch(`${API_BASE}/api/run/${encodeURIComponent(runId)}/solution`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-  });
-  return parseJsonResponse<RunMutationResponse>(res);
+  const primaryPath = `/api/run/${encodeURIComponent(runId)}/solution`;
+  try {
+    const res = await fetch(`${API_BASE}${primaryPath}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    return await parseJsonResponse<RunMutationResponse>(res, primaryPath);
+  } catch (err) {
+    if (err instanceof ApiError && err.isNonJson && err.status === 404) {
+      const fallbackPath = '/api/solution';
+      const fallbackRes = await fetch(`${API_BASE}${fallbackPath}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ runId }),
+      });
+      return await parseJsonResponse<RunMutationResponse>(
+        fallbackRes,
+        fallbackPath
+      );
+    }
+    throw err;
+  }
 }

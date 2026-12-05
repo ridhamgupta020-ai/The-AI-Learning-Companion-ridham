@@ -58,6 +58,29 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+function validateExternalVideoUrl(rawUrl: string | undefined): string | null {
+  if (!rawUrl || !rawUrl.trim()) return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:') return null;
+    const host = parsed.hostname.toLowerCase();
+    const isVideoFile = /\.(mp4|webm|ogg)(\?.*)?$/i.test(parsed.pathname);
+    const isTrustedEmbedHost =
+      host === 'www.youtube.com' ||
+      host === 'youtube.com' ||
+      host === 'youtu.be' ||
+      host === 'www.youtube-nocookie.com' ||
+      host === 'player.vimeo.com' ||
+      host === 'vimeo.com';
+    if (!isVideoFile && !isTrustedEmbedHost) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 function toPublicState(run: ServerRunRecord): PublicRunState {
   return {
     runId: run.runId,
@@ -74,6 +97,7 @@ function toPublicState(run: ServerRunRecord): PublicRunState {
     solution: run.solutionRevealed ? OFFICIAL_REFERENCE_SOLUTION : null,
     lastAction: run.lastAction,
     aiAvailable: Boolean(process.env.GEMINI_API_KEY?.trim()),
+    externalVideoUrl: validateExternalVideoUrl(process.env.BINARY_SEARCH_VIDEO_URL),
   };
 }
 
@@ -757,7 +781,7 @@ export function revealSolution(
   run.conversationHistory.push({
     id: crypto.randomUUID(),
     role: 'learner',
-    content: 'Requested worked solution (Show Solution)',
+    content: 'Requested worked solution (View Solution)',
     turnNumber: currentTurn,
     timestamp: nowIso(),
   });
@@ -780,9 +804,9 @@ export function revealSolution(
         ? 'Needed the complete worked reference trace to connect boundary updates to the final index.'
         : 'Did not attempt an independent boundary trace before viewing the worked solution.',
     nextStep:
-      'Study Iteration 1 through 3 in the reference trace, then click Start New Run and trace target 31 from memory without revealing the solution.',
+      'Study the written solution and watch the video explanation, then click Start New Run and trace target 31 from memory.',
     isFallback: false,
     solutionMessage:
-      'Worked solution revealed as requested. Your run is now complete and assigned Getting Started. Review the 3-step reference trace and summary below.',
+      'Worked solution revealed as requested. Your run is now complete and assigned Getting Started. Review the written solution, reference trace, and Watch the Video Explanation section below.',
   });
 }

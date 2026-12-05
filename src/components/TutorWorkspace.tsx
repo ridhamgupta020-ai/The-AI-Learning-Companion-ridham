@@ -15,6 +15,8 @@ import type {
 import { BinarySearchVisualizer } from './BinarySearchVisualizer';
 import { ConceptCardPanel } from './ConceptCardPanel';
 import { UnderstandingSummaryCard } from './UnderstandingSummaryCard';
+import { VideoExplanationSection } from './VideoExplanationSection';
+import { WrittenSolutionCard } from './WrittenSolutionCard';
 
 interface TutorWorkspaceProps {
   run: PublicRunState;
@@ -26,6 +28,7 @@ interface TutorWorkspaceProps {
   isSubmitting: boolean;
   isStartingNewRun: boolean;
   errorMessage: string | null;
+  sessionExpired?: boolean;
 }
 
 function formatEntryTag(entry: ConversationEntry): string {
@@ -62,8 +65,10 @@ export function TutorWorkspace({
   isSubmitting,
   isStartingNewRun,
   errorMessage,
+  sessionExpired = false,
 }: TutorWorkspaceProps) {
   const [draft, setDraft] = useState<string>('');
+  const [confirmingSolution, setConfirmingSolution] = useState<boolean>(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -75,12 +80,23 @@ export function TutorWorkspace({
 
   const isCompleted = run.runStatus === 'completed';
 
+  useEffect(() => {
+    setConfirmingSolution(false);
+  }, [run.runId, isCompleted]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isCompleted || isSubmitting) return;
+    setConfirmingSolution(false);
     const messageToSend = draft;
     setDraft('');
     await onSendMessage(messageToSend);
+  };
+
+  const handleConfirmViewSolution = async () => {
+    if (isCompleted || isSubmitting) return;
+    setConfirmingSolution(false);
+    await onRevealSolution();
   };
 
   return (
@@ -167,6 +183,15 @@ export function TutorWorkspace({
             />
           )}
 
+          {isCompleted && run.solution && (
+            <>
+              <WrittenSolutionCard solution={run.solution} />
+              <VideoExplanationSection
+                externalVideoUrl={run.externalVideoUrl}
+              />
+            </>
+          )}
+
           <ConceptCardPanel conceptCard={conceptCard} defaultOpen={false} />
         </div>
 
@@ -251,9 +276,20 @@ export function TutorWorkspace({
           {errorMessage && (
             <div
               role="alert"
-              className="mx-5 mb-3 rounded-xl bg-[#F87171]/10 border border-[#F87171]/35 px-3.5 py-2.5 text-xs text-[#FCA5A5]"
+              className="mx-5 mb-3 rounded-xl bg-[#F87171]/10 border border-[#F87171]/35 px-3.5 py-2.5 text-xs text-[#FCA5A5] flex flex-wrap items-center justify-between gap-2.5"
             >
-              {errorMessage}
+              <span>{errorMessage}</span>
+              {sessionExpired && (
+                <button
+                  type="button"
+                  onClick={onStartNewRun}
+                  disabled={isStartingNewRun}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#9B7BFF] hover:bg-[#8A66FF] text-[#100D1C] font-semibold text-xs transition-colors disabled:opacity-60 whitespace-nowrap shrink-0"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{isStartingNewRun ? 'Restarting...' : 'Start New Run'}</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -288,18 +324,8 @@ export function TutorWorkspace({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <button
-                type="button"
-                onClick={onRevealSolution}
-                disabled={isCompleted || isSubmitting}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#191427] border border-[#C4B5FD]/25 text-xs sm:text-sm font-medium text-[#C4B5FD] hover:text-white hover:border-[#9B7BFF]/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
-              >
-                <Eye className="w-4 h-4" aria-hidden="true" />
-                <span>Show Solution</span>
-              </button>
-
-              {isCompleted ? (
+            {isCompleted ? (
+              <div className="flex justify-end">
                 <button
                   type="button"
                   onClick={onStartNewRun}
@@ -311,7 +337,51 @@ export function TutorWorkspace({
                     {isStartingNewRun ? 'Resetting...' : 'Start New Run'}
                   </span>
                 </button>
-              ) : (
+              </div>
+            ) : confirmingSolution ? (
+              <div
+                role="region"
+                aria-label="Confirm View Solution"
+                className="rounded-xl bg-[#100D1C] border border-[#FBBF24]/35 p-3.5 space-y-3"
+              >
+                <p className="text-xs sm:text-sm text-[#F8F7FC] leading-relaxed">
+                  End this session and view the solution? This uses 1 turn and
+                  assigns <span className="font-semibold text-[#FBBF24]">Getting Started</span>.
+                </p>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingSolution(false)}
+                    disabled={isSubmitting}
+                    className="px-3.5 py-2 rounded-xl bg-[#191427] border border-[#C4B5FD]/25 text-xs sm:text-sm font-medium text-[#C4B5FD] hover:text-white transition-colors disabled:opacity-50 whitespace-nowrap shrink-0 min-h-[44px]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmViewSolution}
+                    disabled={isSubmitting}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#9B7BFF] hover:bg-[#8A66FF] text-[#100D1C] font-semibold text-xs sm:text-sm transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 min-h-[44px]"
+                  >
+                    <Eye className="w-4 h-4" aria-hidden="true" />
+                    <span>
+                      {isSubmitting ? 'Loading...' : 'Confirm View Solution'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmingSolution(true)}
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#191427] border border-[#C4B5FD]/25 text-xs sm:text-sm font-medium text-[#C4B5FD] hover:text-white hover:border-[#9B7BFF]/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
+                >
+                  <Eye className="w-4 h-4" aria-hidden="true" />
+                  <span>View Solution</span>
+                </button>
+
                 <button
                   type="submit"
                   disabled={isSubmitting}
@@ -320,8 +390,8 @@ export function TutorWorkspace({
                   <Send className="w-4 h-4" aria-hidden="true" />
                   <span>{isSubmitting ? 'Submitting...' : 'Submit'}</span>
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </form>
         </div>
       </div>
