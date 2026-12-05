@@ -1,0 +1,6 @@
+{
+  "name": "MENTORA — AI Learning Companion",
+  "description": "Learn by thinking. Not by memorising. An interactive AI learning companion for Binary Search with server-enforced Socratic tutoring and live boundary visualization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
