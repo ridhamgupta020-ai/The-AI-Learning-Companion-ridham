@@ -16,8 +16,9 @@ MENTORA supports both **single-service deployment** (Render serving both API and
 1. Push this repository to GitHub.
 2. In Render, click **New + -> Web Service** and connect the repository.
 3. Configure service settings:
-   - **Runtime:** Node (v22+)
-   - **Build Command:** `npm install && npm run build`
+   - **Root Directory:** Repository root (leave blank / `.`) where `package.json` and `bun.lock` reside
+   - **Runtime:** Node (v22+) with Bun (`1.4.5`)
+   - **Build Command:** `bun install --frozen-lockfile && bun run build` (commit both `package.json` and `bun.lock` together whenever dependencies change)
    - **Start Command:** `npm start` (runs `node server.ts` with `NODE_ENV=production` or set `NODE_ENV=production` in Render env vars)
 4. Add Environment Variables in Render:
    - `NODE_ENV=production`
